@@ -3272,6 +3272,10 @@ details{border-top:1px solid var(--line);padding:9px 0}summary{cursor:pointer;fo
 .badge{display:inline-block;font-size:12px;border-radius:20px;padding:3px 10px;border:1px solid}
 .v1{color:var(--ok)}.vp{color:var(--warn)}.v0{color:var(--mute)}
 .err{color:var(--bad)}
+.field,textarea#work{display:block;width:100%;font:18px system-ui,sans-serif;padding:11px;margin:8px 0;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+progress{display:block;width:100%;height:8px;margin:4px 0 8px;accent-color:var(--violet)}
+canvas{width:100%;aspect-ratio:1;background:var(--card);border-radius:16px;margin-top:8px}
+#badges{display:flex;flex-wrap:wrap;gap:6px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;border:0;background:none;font-size:12px;color:var(--mute);padding:4px}nav b{display:block;font-size:19px}
 nav .on{color:var(--cyan)}
@@ -3290,6 +3294,7 @@ section{display:none}section.show{display:block}
  <div class="card hero"><h1 data-t="hero"></h1><p data-t="heroSub"></p>
   <div class="row"><button class="primary" id="start" data-t="start"></button><button id="photo" data-t="photo"></button></div></div>
  <div class="grid" id="quick"></div>
+ <h2 data-t="tools"></h2><div class="grid" id="toolGrid"></div>
  <h2 data-t="daily"></h2>
  <div class="card"><div class="scroll" id="dailyMath"></div><button class="primary" id="dailySolve" data-t="try"></button></div>
  <h2 data-t="progress"></h2>
@@ -3302,6 +3307,7 @@ section{display:none}section.show{display:block}
  <div class="tabs" id="tabs"></div>
  <div class="keys" id="keys"></div>
  <button class="primary" id="go" style="width:100%" disabled></button>
+ <button id="hintBtn" style="width:100%;margin-top:8px"></button>
  <div id="out" style="margin-top:12px"></div>
 </section>
 
@@ -3313,8 +3319,21 @@ section{display:none}section.show{display:block}
   <p id="verdict"></p></div>
 </section>
 
+<section id="graph"><h2 data-t="graph"></h2><input class="field" id="gfn" value="x^2-4" autocomplete="off">
+ <div class="row"><button class="primary" id="plot" data-t="draw"></button><button id="zin" data-t="zoomIn"></button><button id="zout" data-t="zoomOut"></button></div>
+ <canvas id="canvas"></canvas><p id="ginfo"></p></section>
+<section id="checker"><h2 data-t="checker"></h2><p class="mute" data-t="checkHelp"></p>
+ <textarea id="work" rows="6" autocapitalize="off" spellcheck="false" placeholder="2x+3=11&#10;2x=14&#10;x=7"></textarea>
+ <button class="primary" id="checkWork" data-t="checkBtn" style="width:100%"></button><div id="wout" style="margin-top:12px"></div></section>
+<section id="exam"><h2 data-t="exam"></h2><div id="examBox"><div class="card"><p data-t="examInfo"></p><button class="primary" id="examStart" data-t="begin"></button></div></div></section>
+<section id="formulas"><h2 data-t="formulas"></h2><input class="field" id="fsearch" autocomplete="off"><div id="flist"></div></section>
+<section id="notebook"><h2 data-t="notebook"></h2><div id="mlist"></div></section>
+
 <section id="profile">
+ <div class="card" id="xp"></div>
  <div class="card stats" id="stats2"></div>
+ <h2 data-t="badges"></h2><div id="badges"></div>
+ <h2 data-t="topics"></h2><div class="card" id="topics"></div>
  <h2 data-t="history"></h2><div id="history"></div>
  <button id="clear" data-t="clear"></button>
  <p class="mute" data-t="local"></p>
@@ -3881,6 +3900,140 @@ def solve_json(text):
         return json.dumps({"ok": False, "error": error.args[0]})
     except Exception:
         return json.dumps({"ok": False, "error": "unsupported"})
+
+
+# ---------- mistake detector ----------
+
+def read_line(line):
+    """One line of a student's work: ('eq', [(left, right, parser)]) or ('expr', value)."""
+    pieces = []
+    for piece in line.split(";"):
+        parser = Parser(tokenize(piece))
+        left = parser.expr()
+        if parser.peek() == ("end", ""):
+            if ";" in line:
+                raise Bad("syntax")
+            return "expr", left
+        parser.expect("=")
+        right = parser.expr()
+        parser.done()
+        pieces.append((left, right, parser))
+    return "eq", pieces
+
+
+def roots_of(pieces):
+    found = []
+    for left, right, parser in pieces:
+        x = variable(left, right)
+        if sp.simplify(left - right) == 0:
+            raise Bad("unsupported")
+        for root in sp.solve(left - right, x, check=False):
+            if root.free_symbols:
+                raise Bad("unsupported")
+            if not sp.N(root).is_real or not allowed(parser, x, root) or not holds(left, right, x, root):
+                continue
+            if not any(abs(sp.N(root - other)) < 1e-9 for other in found):
+                found.append(root)
+    return found
+
+
+def missing(these, those):
+    return [a for a in these if not any(abs(sp.N(a - b)) < 1e-9 for b in those)]
+
+
+def check_lines(text):
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    if not 2 <= len(lines) <= 15:
+        raise Bad("need_lines")
+    rows, previous = [], None
+    for number, line in enumerate(lines, 1):
+        row = {"n": number, "ok": True}
+        rows.append(row)
+        try:
+            kind, value = read_line(line)
+            current = (kind, value if kind == "expr" else roots_of(value))
+        except Bad as error:
+            row.update(ok=None, error=error.args[0])
+            break
+        except Exception:
+            row.update(ok=None, error="unsupported")
+            break
+        if previous:
+            if previous[0] != current[0]:
+                row.update(ok=None, error="mixed")
+            elif kind == "expr":
+                row["ok"] = sp.simplify(previous[1] - current[1]) == 0
+            else:
+                lost, extra = missing(previous[1], current[1]), missing(current[1], previous[1])
+                row.update(ok=not lost and not extra, lost=[tex(r) for r in lost], extra=[tex(r) for r in extra])
+        if row["ok"] is not True:
+            break
+        previous = current
+    return {"ok": True, "rows": rows, "total": len(lines)}
+
+
+def check_json(text):
+    return guarded(check_lines, text)
+
+
+# ---------- graph ----------
+
+def graph(text):
+    data = json.loads(text)
+    a, b = float(data["a"]), float(data["b"])
+    parser = Parser(tokenize(re.sub(r"^\s*(y|f\s*\(\s*x\s*\))\s*=", "", data["text"])))
+    value = parser.expr()
+    parser.done()
+    x = variable(value)
+    function = sp.lambdify(x, value, "math")
+
+    def at(point):
+        try:
+            if any(sp.N(i.subs(x, point)) == 0 for i in parser.nonzero if i.free_symbols):
+                return None
+            number = float(function(point))
+        except Exception:
+            return None
+        return number if abs(number) < 1e9 else None
+
+    xs = [a + (b - a) * i / 400 for i in range(401)]
+    ys = [at(p) for p in xs]
+    zeros = []
+    for i in range(400):
+        low, high, first, second = xs[i], xs[i + 1], ys[i], ys[i + 1]
+        if first is None or second is None or first * second > 0:
+            continue
+        for _ in range(40):
+            middle = (low + high) / 2
+            result_ = at(middle)
+            if result_ is None:
+                break
+            if (result_ > 0) == (first > 0) and result_ != 0:
+                low = middle
+            else:
+                high = middle
+        root = at((low + high) / 2)
+        if root is not None and abs(root) < 1e-6:  # a sign change at a jump is not a zero
+            point = round((low + high) / 2, 4) + 0.0
+            if not zeros or abs(point - zeros[-1]) > 1e-3:
+                zeros.append(point)
+    return {"ok": True, "points": [None if y is None else round(y, 5) for y in ys],
+            "zeros": zeros[:10], "y0": at(0.0)}
+
+
+def graph_json(text):
+    return guarded(graph, text)
+
+
+def guarded(function, text):
+    try:
+        if len(text) > 900:
+            raise Bad("too_long")
+        return json.dumps(function(text))
+    except Bad as error:
+        return json.dumps({"ok": False, "error": error.args[0]})
+    except Exception:
+        return json.dumps({"ok": False, "error": "unsupported"})
 </script>
 <script>
 const T={
@@ -3918,17 +4071,17 @@ function startWorker(){
   const py=await loadPyodide({indexURL:base});await py.loadPackage("sympy");py.runPython("import sympy");return py}catch(e){last=e}}
  throw last})();boot.catch(()=>{});
  onmessage=async e=>{try{const py=await boot;if(e.data.code){py.runPython(e.data.code);postMessage({ready:true});return}
- py.globals.set("problem",e.data.text);postMessage({json:py.runPython("solve_json(problem)")})}catch(x){postMessage({fail:String(x)})}}`;
+ py.globals.set("problem",e.data.text);postMessage({json:py.runPython(e.data.fn+"(problem)")})}catch(x){postMessage({fail:String(x)})}}`;
  worker=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));
  ready=false;failed=false;
  worker.onmessage=e=>{if(e.data.ready){ready=true;goState()}else if(pending){pending(e.data.json?JSON.parse(e.data.json):{ok:false,error:"noNet"})}else if(e.data.fail){failed=true;goState()}};
  worker.postMessage({code:$("py").textContent});
 }
 function goState(){$("go").disabled=!failed&&(!ready||!!pending);$("go").textContent=failed?t("retry"):!ready?t("loading"):pending?t("working"):t("go")}
-function ask(text){return new Promise(done=>{
+function ask(text,fn="solve_json"){return new Promise(done=>{
  const timer=setTimeout(()=>{worker.terminate();startWorker();finish({ok:false,error:"timeout"})},25000);
  const finish=r=>{clearTimeout(timer);pending=null;goState();done(r)};
- pending=finish;goState();worker.postMessage({text})})}
+ pending=finish;goState();worker.postMessage({text,fn})})}
 
 function card(r){
  const box=el("div",{className:"card"});
@@ -3981,13 +4134,14 @@ const GEN={
  frac:L=>{const a=rnd(1,4*L),b=rnd(2,3*L+2),c=rnd(1,4*L),d=rnd(2,3*L+2);return[`\\frac{${a}}{${b}}+\\frac{${c}}{${d}}`,(a*d+c*b)/(b*d)]}};
 const TN={uz:["Chiziqli tenglama","Kvadrat tenglama","Logarifm","Ildiz","Kasr"],ru:["Линейные","Квадратные","Логарифмы","Корни","Дроби"],en:["Linear","Quadratic","Logarithm","Roots","Fractions"]};
 let current,counted;
-function newTask(){const[tex,ans]=GEN[$("topic").value](+$("level").value);current={tex,ans};counted=false;
- $("task").replaceChildren(math(tex),el("small",{textContent:t($("topic").value==="quad"?"bigger":"num")}));$("reply").value="";$("verdict").replaceChildren()}
+function newTask(){const topic=$("topic").value,[tex,ans]=GEN[topic](+$("level").value);current={tex,ans,topic};showTask()}
+function showTask(){counted=false;
+ $("task").replaceChildren(math(current.tex),el("small",{textContent:t(current.topic==="quad"?"bigger":"num")}));$("reply").value="";$("verdict").replaceChildren()}
 function checkAnswer(){
- const m=$("reply").value.replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-").match(/^(?:x=)?(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);
- if(!m){$("verdict").textContent=t("num");return}
- const ok=Math.abs(m[1]/(m[2]||1)-current.ans)<1e-9;
- if(!counted){counted=true;store.tried++;if(ok)store.right++;activity();draw()}
+ const v=parseAnswer($("reply").value);
+ if(v===null){$("verdict").textContent=t("num");return}
+ const ok=Math.abs(v-current.ans)<1e-9;
+ if(!counted){counted=true;record(current.topic,current.tex,current.ans,ok)}
  $("verdict").textContent=t(ok?"right":"wrong");buzz(ok?"success":"error")}
 
 function go(id){
@@ -4007,6 +4161,7 @@ function draw(){
  $("tools").replaceChildren(...[["undo",()=>cmd("undo")],["redo",()=>cmd("redo")],["clearF",()=>{mf.setValue("");$("out").replaceChildren()}],["copyTex",()=>copy(mf.getValue("latex"))],["copy",()=>copy(mf.getValue("ascii-math"))]].map(([k,f])=>el("button",{textContent:t(k),onclick:f,style:"font-size:12px;padding:6px"})));
  const chosen=$("topic").value||"linear";
  $("topic").replaceChildren(...Object.keys(GEN).map((k,i)=>el("option",{value:k,textContent:TN[lang][i]})));$("topic").value=chosen;
+ if($("toolGrid").childElementCount||window.booted)drawExtra();
  goState()}
 
 let mf=$("mf");
@@ -4038,6 +4193,126 @@ function plainEditor(){
   else if(c==="redo"&&future.length){past.push(box.value);set(future.pop())}};
  mf=box}
 function theme(v){document.documentElement.dataset.theme=v;const c=v==="light"?"#f4f6ff":"#0a0f24";try{tg.setHeaderColor(c);tg.setBackgroundColor(c)}catch(e){}}
+/* ---------- more tools: graph, checker, exam, formulas, XP, mistake notebook ---------- */
+const X={
+uz:{tools:"Qo'shimcha",graph:"Grafik",checker:"Xato topuvchi",exam:"Imtihon",formulas:"Formulalar",notebook:"Xatolar daftari",hint:"💡 Maslahat bilan",more:"Keyingi qadam",showAns:"Javobni ko'rsatish",draw:"Chizish",zeros:"Nollari",y0:"x=0 da",none:"yo'q",zoomIn:"+ Yaqin",zoomOut:"− Uzoq",checkHelp:"Yechimingizni har qatorga bittadan yozing. Ikki ildiz: x=2; x=3",checkBtn:"Tekshirish",line:"qator",allOk:"Barcha qadamlar to'g'ri ✅",lost:"Yo'qolgan ildiz",extra:"Ortiqcha ildiz",differs:"Oldingi qatorga teng emas",need_lines:"Kamida 2 qator yozing.",mixed:"Tenglama va ifoda aralashib ketdi.",examInfo:"10 savol, 10 daqiqa. Javoblar oxirida ko'rsatiladi. Mashq uchun tuzilgan savollar.",begin:"Boshlash",answerBtn:"Javob berish",result:"Natija",yourAns:"Siz",correct:"To'g'ri",weak:"Takrorlash kerak",search:"Qidirish…",tryIt:"Sinab ko'rish",noMist:"Xato misollar yo'q.",retry2:"Qayta yechish",level:"Daraja",badges:"Yutuqlar",b1:"Birinchi yechim",b2:"25 ta yechim",b3:"10 ta to'g'ri javob",b4:"3 kun ketma-ket",b5:"Imtihonda 8+",topics:"Mavzular bo'yicha"},
+ru:{tools:"Ещё",graph:"График",checker:"Найти ошибку",exam:"Экзамен",formulas:"Формулы",notebook:"Тетрадь ошибок",hint:"💡 С подсказками",more:"Следующий шаг",showAns:"Показать ответ",draw:"Построить",zeros:"Нули",y0:"При x=0",none:"нет",zoomIn:"+ Ближе",zoomOut:"− Дальше",checkHelp:"Пишите решение по строкам. Два корня: x=2; x=3",checkBtn:"Проверить",line:"строка",allOk:"Все шаги верны ✅",lost:"Потерян корень",extra:"Лишний корень",differs:"Не равно предыдущей строке",need_lines:"Нужно минимум 2 строки.",mixed:"Смешаны уравнение и выражение.",examInfo:"10 вопросов, 10 минут. Ответы в конце. Учебные задания.",begin:"Начать",answerBtn:"Ответить",result:"Результат",yourAns:"Вы",correct:"Верно",weak:"Повторить",search:"Поиск…",tryIt:"Попробовать",noMist:"Ошибок нет.",retry2:"Решить снова",level:"Уровень",badges:"Достижения",b1:"Первое решение",b2:"25 решений",b3:"10 верных ответов",b4:"3 дня подряд",b5:"8+ на экзамене",topics:"По темам"},
+en:{tools:"More",graph:"Graph",checker:"Find my mistake",exam:"Exam",formulas:"Formulas",notebook:"Mistake notebook",hint:"💡 With hints",more:"Next step",showAns:"Show answer",draw:"Draw",zeros:"Zeros",y0:"At x=0",none:"none",zoomIn:"+ Zoom in",zoomOut:"− Zoom out",checkHelp:"Write your work one line at a time. Two roots: x=2; x=3",checkBtn:"Check",line:"line",allOk:"Every step is correct ✅",lost:"Lost root",extra:"Extra root",differs:"Not equal to the line above",need_lines:"Write at least 2 lines.",mixed:"Equations and expressions are mixed.",examInfo:"10 questions, 10 minutes. Answers at the end. Original practice questions.",begin:"Start",answerBtn:"Answer",result:"Result",yourAns:"You",correct:"Correct",weak:"Revise",search:"Search…",tryIt:"Try it",noMist:"No mistakes saved.",retry2:"Try again",level:"Level",badges:"Achievements",b1:"First solution",b2:"25 solutions",b3:"10 correct answers",b4:"3 days in a row",b5:"8+ in an exam",topics:"By topic"}};
+for(const l in X)Object.assign(T[l],X[l]);
+store.mistakes=store.mistakes||[];store.topics=store.topics||{};store.bestExam=store.bestExam||0;
+
+/* formulas: [category, latex, example to solve] */
+const F=[
+["Algebra","(a\\pm b)^2=a^2\\pm 2ab+b^2"],["Algebra","a^2-b^2=(a-b)(a+b)"],["Algebra","a^3\\pm b^3=(a\\pm b)(a^2\\mp ab+b^2)"],
+["Kvadrat","x_{1,2}=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}","x^2-5x+6=0"],["Kvadrat","x_1+x_2=-\\frac{b}{a},\\; x_1x_2=\\frac{c}{a}","2x^2-7x+3=0"],
+["Daraja","a^m a^n=a^{m+n}"],["Daraja","(a^m)^n=a^{mn}"],["Daraja","\\sqrt{ab}=\\sqrt{a}\\sqrt{b}","\\sqrt{50}+\\sqrt{18}"],
+["Logarifm","\\log_a(xy)=\\log_a x+\\log_a y","\\log_{6}4+\\log_{6}9"],["Logarifm","\\log_a\\frac{x}{y}=\\log_a x-\\log_a y","\\log_{2}48-\\log_{2}3"],["Logarifm","\\log_a x^n=n\\log_a x","\\log_{3}81"],["Logarifm","\\log_a b=\\frac{\\log_c b}{\\log_c a}","\\log_{4}8"],
+["Trigonometriya","\\sin^2x+\\cos^2x=1"],["Trigonometriya","\\sin 2x=2\\sin x\\cos x"],["Trigonometriya","\\cos 2x=\\cos^2x-\\sin^2x"],
+["Geometriya","S_{\\triangle}=\\frac12 ah"],["Geometriya","c^2=a^2+b^2","\\sqrt{3^2+4^2}"],["Geometriya","S=\\pi r^2,\\; C=2\\pi r"],["Geometriya","V=\\frac43\\pi r^3"],
+["Progressiya","a_n=a_1+(n-1)d"],["Progressiya","S_n=\\frac{(a_1+a_n)n}{2}"],["Progressiya","b_n=b_1q^{n-1}"],
+["Hosila va integral","(x^n)'=nx^{n-1}","\\frac{d}{dx}\\left(x^5\\right)"],["Hosila va integral","(uv)'=u'v+uv'","\\frac{d}{dx}\\left(x^2\\sin x\\right)"],["Hosila va integral","\\int x^n dx=\\frac{x^{n+1}}{n+1}+C","\\int x^3\\,dx"]];
+const CAT={Kvadrat:["Kvadrat tenglama","Квадратные уравнения","Quadratics"],Daraja:["Daraja va ildiz","Степени и корни","Powers and roots"],Logarifm:["Logarifm","Логарифмы","Logarithms"],Trigonometriya:["Trigonometriya","Тригонометрия","Trigonometry"],Geometriya:["Geometriya","Геометрия","Geometry"],Progressiya:["Progressiya","Прогрессии","Progressions"],"Hosila va integral":["Hosila va integral","Производная и интеграл","Calculus"],Algebra:["Algebra","Алгебра","Algebra"]};
+const cn=c=>CAT[c][["uz","ru","en"].indexOf(lang)];
+function formulas(){
+ const q=$("fsearch").value.toLowerCase();let last="";
+ $("flist").replaceChildren(...F.filter(f=>(cn(f[0])+f[1]).toLowerCase().includes(q)).flatMap(([cat,tex,ex])=>{
+  const c=el("div",{className:"card"},math(tex));if(ex)c.append(el("button",{textContent:t("tryIt"),onclick:()=>load(ex)}));
+  const head=cat!==last?[el("h2",{textContent:cn(cat)})]:[];last=cat;return[...head,c]}))}
+
+/* graph */
+let range=10,graphData;
+async function plot(){
+ if(!ready||pending)return;const text=$("gfn").value.trim();if(!text)return;
+ $("ginfo").textContent=t("working");
+ const r=await ask(JSON.stringify({text,a:-range,b:range}),"graph_json");
+ if(!r.ok){$("ginfo").textContent=t(r.error);return}
+ graphData=r;paint();
+ $("ginfo").textContent=`${t("zeros")}: ${r.zeros.join(", ")||t("none")} · ${t("y0")}: ${r.y0===null?"—":+r.y0.toFixed(4)}`}
+function paint(){
+ const c=$("canvas"),w=c.width=c.clientWidth*2,h=c.height=c.clientWidth*2,g=c.getContext("2d"),css=getComputedStyle(document.documentElement);
+ const px=x=>(x+range)/(2*range)*w,py=y=>h/2-y/(2*range)*h,step=range<=5?1:range<=12?2:range<=50?10:50;
+ g.clearRect(0,0,w,h);g.lineWidth=1;g.font="20px system-ui";g.fillStyle=css.getPropertyValue("--mute");
+ for(let v=-Math.floor(range/step)*step;v<=range;v+=step){g.strokeStyle=css.getPropertyValue("--line");g.beginPath();g.moveTo(px(v),0);g.lineTo(px(v),h);g.moveTo(0,py(v));g.lineTo(w,py(v));g.stroke();if(v){g.fillText(v,px(v)+3,h/2+22);g.fillText(v,w/2+5,py(v)-4)}}
+ g.strokeStyle=css.getPropertyValue("--mute");g.lineWidth=2;g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
+ g.strokeStyle=css.getPropertyValue("--cyan");g.lineWidth=4;g.beginPath();let on=false,prev;
+ graphData.points.forEach((y,i)=>{const x=-range+i*range/200;
+  if(y===null||(on&&Math.abs(y-prev)>range*3)){on=false;if(y===null)return}
+  on?g.lineTo(px(x),py(y)):g.moveTo(px(x),py(y));on=true;prev=y});g.stroke();
+ g.fillStyle=css.getPropertyValue("--warn");for(const z of graphData.zeros){g.beginPath();g.arc(px(z),h/2,8,0,7);g.fill()}}
+
+/* mistake detector */
+async function checkWork(){
+ if(!ready||pending)return;const text=$("work").value.trim();if(!text)return;
+ $("wout").replaceChildren(el("p",{textContent:t("working")}));
+ const r=await ask(text,"check_json");
+ if(!r.ok){$("wout").replaceChildren(el("p",{className:"err",textContent:t(r.error)}));return}
+ const lines=text.split("\n").map(s=>s.trim()).filter(Boolean);
+ $("wout").replaceChildren(...r.rows.map(row=>{
+  const c=el("div",{className:"card"},el("b",{textContent:`${row.ok===true?"✅":row.ok===false?"❌":"❔"} ${row.n}-${t("line")}: ${lines[row.n-1]}`}));
+  if(row.error)c.append(el("p",{textContent:t(row.error)}));
+  if(row.ok===false){if(row.lost&&row.lost.length)c.append(el("p",{className:"err",textContent:t("lost")}),math("x="+row.lost.join(",\\;")));
+   if(row.extra&&row.extra.length)c.append(el("p",{className:"err",textContent:t("extra")}),math("x="+row.extra.join(",\\;")));
+   if(!row.lost)c.append(el("p",{className:"err",textContent:t("differs")}))}
+  return c}),...(r.rows.length===r.total&&r.rows.every(x=>x.ok===true)?[el("h2",{textContent:t("allOk")})]:[]));
+ activity();buzz(r.rows.every(x=>x.ok===true)?"success":"error")}
+
+/* answers, XP and the mistake notebook */
+function parseAnswer(s){const m=s.replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-").match(/^(?:x=)?(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);return m?m[1]/(m[2]||1):null}
+function record(topic,tex,ans,ok){
+ store.tried++;if(ok)store.right++;
+ const s=store.topics[topic]=store.topics[topic]||[0,0];s[0]+=ok?1:0;s[1]++;
+ store.mistakes=store.mistakes.filter(m=>m.tex!==tex);if(!ok)store.mistakes=[{topic,tex,ans},...store.mistakes].slice(0,30);
+ activity();draw()}
+const xp=()=>store.solved*5+store.right*10;
+function profileExtra(){
+ const level=Math.floor(xp()/100)+1;
+ $("xp").replaceChildren(el("b",{textContent:`${t("level")} ${level} · ${xp()} XP`}),el("progress",{max:100,value:xp()%100}));
+ $("badges").replaceChildren(...[["b1",store.solved>=1],["b2",store.solved>=25],["b3",store.right>=10],["b4",streak()>=3],["b5",store.bestExam>=8]].map(([k,got])=>el("span",{className:"badge "+(got?"v1":"v0"),textContent:(got?"🏅 ":"🔒 ")+t(k)})));
+ $("topics").replaceChildren(...Object.keys(GEN).map((k,i)=>{const s=store.topics[k]||[0,0];return el("div",{},el("small",{textContent:`${TN[lang][i]}: ${s[1]?Math.round(100*s[0]/s[1])+"% ("+s[0]+"/"+s[1]+")":"—"}`}),el("progress",{max:s[1]||1,value:s[0]}))}))}
+function notebook(){
+ $("mlist").replaceChildren(...(store.mistakes.length?store.mistakes.map(m=>el("div",{className:"card"},math(m.tex),el("button",{textContent:t("retry2"),onclick:()=>{go("practice");current={tex:m.tex,ans:m.ans,topic:m.topic};showTask()}}))):[el("p",{className:"mute",textContent:t("noMist")})]))}
+
+/* exam */
+let test,clock;
+function startExam(){
+ const keys=Object.keys(GEN);test={i:0,end:Date.now()+6e5,q:Array.from({length:10},(_,n)=>{const topic=keys[n%keys.length],[tex,ans]=GEN[topic](n<5?1:2);return{topic,tex,ans}})};
+ clearInterval(clock);clock=setInterval(tick,1000);question()}
+function tick(){const left=Math.max(0,Math.round((test.end-Date.now())/1000)),n=$("timer");if(n)n.textContent=`⏱ ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;if(!left)finishExam()}
+function question(){
+ const q=test.q[test.i],input=el("input",{id:"ex",autocomplete:"off",className:"field"});
+ const send=el("button",{className:"primary",textContent:t("answerBtn"),onclick:()=>{const v=parseAnswer(input.value);if(v===null){input.placeholder=t("num");input.value="";return}q.given=v;++test.i<10?question():finishExam()}});
+ $("examBox").replaceChildren(el("div",{className:"card"},el("b",{textContent:`${test.i+1}/10 `}),el("span",{id:"timer"}),math(q.tex),el("small",{textContent:t(q.topic==="quad"?"bigger":"num")}),input,send));tick()}
+function finishExam(){
+ clearInterval(clock);if(!test)return;const done=test;test=null;
+ const good=q=>q.given!==undefined&&Math.abs(q.given-q.ans)<1e-9,score=done.q.filter(good).length;
+ store.bestExam=Math.max(store.bestExam,score);done.q.forEach(q=>record(q.topic,q.tex,q.ans,good(q)));
+ const weak=[...new Set(done.q.filter(q=>!good(q)).map(q=>TN[lang][Object.keys(GEN).indexOf(q.topic)]))];
+ $("examBox").replaceChildren(el("h2",{textContent:`${t("result")}: ${score}/10`}),...(weak.length?[el("p",{textContent:`${t("weak")}: ${weak.join(", ")}`})]:[]),
+  ...done.q.map(q=>el("div",{className:"card"},math(q.tex),el("small",{textContent:`${good(q)?"✅":"❌"} ${t("yourAns")}: ${q.given===undefined?"—":+q.given.toFixed(4)} · ${t("correct")}: ${+q.ans.toFixed(4)}`}))),
+  el("button",{className:"primary",textContent:t("begin"),onclick:startExam}));
+ buzz("success")}
+
+/* hints: reveal the solution one step at a time */
+async function hinted(){
+ const tex=mf.getValue("latex-expanded").trim();if(!tex||!ready||pending)return;
+ $("out").replaceChildren();const r=await ask(tex);
+ if(!r.ok){$("out").replaceChildren(card(r));return}
+ if(r.steps[0].key==="given")r.steps[0].tex=tex;
+ const full=card(r),details=[...full.querySelectorAll("details")],head=[...full.children].filter(n=>n.tagName!=="DETAILS");
+ head.forEach(n=>n.hidden=true);details.forEach((d,i)=>d.hidden=i>0);
+ let shown=1;const next=el("button",{className:"primary",onclick:()=>{
+  if(shown<details.length)details[shown++].hidden=false;else{head.forEach(n=>n.hidden=false);next.remove();store.solved++;activity();draw()}
+  if(shown>=details.length)next.textContent=t("showAns")}});
+ next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
+
+function drawExtra(){
+ $("toolGrid").replaceChildren(...[["graph","📈"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,icon])=>el("button",{onclick:()=>go(id)},el("b",{textContent:icon}),t(id))));
+ $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook()}
+function setupExtra(){
+ $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;$("plot").onclick=plot;
+ $("zin").onclick=()=>{range=Math.max(2,range/2);plot()};$("zout").onclick=()=>{range=Math.min(160,range*2);plot()};
+ $("checkWork").onclick=checkWork;$("examStart").onclick=startExam;drawExtra()}
+
 addEventListener("DOMContentLoaded",async()=>{
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
  theme(store.theme||(inTg&&tg.colorScheme)||"dark");
@@ -4045,6 +4320,7 @@ addEventListener("DOMContentLoaded",async()=>{
  startWorker();
  draw();
  await loadEditor();
+ window.booted=true;setupExtra();
  draw();keyboard();newTask();
  $("lang").onchange=()=>{lang=store.lang=$("lang").value;save();draw();newTask();$("out").replaceChildren()};
  $("theme").onclick=()=>{store.theme=document.documentElement.dataset.theme==="light"?"dark":"light";save();theme(store.theme)};
