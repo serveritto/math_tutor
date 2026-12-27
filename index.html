@@ -3281,6 +3281,28 @@ nav button{flex:1;border:0;background:none;font-size:12px;color:var(--mute);padd
 nav .on{color:var(--cyan)}
 section{display:none}section.show{display:block}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
+/* design */
+body{background:radial-gradient(600px 320px at 100% -5%,rgba(124,92,255,.28),transparent),radial-gradient(500px 300px at -10% 35%,rgba(53,208,255,.14),transparent),var(--bg);background-attachment:fixed}
+.card,.grid button{background:color-mix(in srgb,var(--card) 82%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.hero{background:linear-gradient(120deg,#4b2fd6,#1d6fb8,#7c3aed);background-size:220% 220%;animation:flow 9s ease infinite}
+@keyframes flow{50%{background-position:100% 50%}}
+section.show{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+nav{backdrop-filter:blur(14px);background:color-mix(in srgb,var(--card) 85%,transparent)}
+nav .on{background:rgba(124,92,255,.18);border-radius:14px}
+#aiOpen{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:18px;border-color:var(--violet);margin-bottom:12px;box-shadow:0 0 22px rgba(124,92,255,.35)}
+#aiOpen i{font-style:normal;font-size:28px}#aiOpen b{display:block}
+.msg{scroll-margin-bottom:160px;max-width:85%;width:fit-content;padding:10px 13px;border-radius:16px;margin:8px 0;white-space:pre-wrap;overflow-x:auto}
+.msg.bot{background:var(--card);border:1px solid var(--line)}.msg.me{background:linear-gradient(135deg,var(--violet),#4f7dff);color:#fff;margin-left:auto}
+.chatline{display:flex;gap:8px;position:sticky;bottom:76px;background:var(--bg);padding:6px 0}.chatline input{margin:0;flex:1}
+.goal{display:flex;gap:14px;align-items:center}
+#ring{width:66px;height:66px;border-radius:50%;background:conic-gradient(var(--cyan) var(--p),var(--line) 0);display:grid;place-items:center;flex:none}
+#ring::after{content:attr(data-n);width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700}
+.moti{background:linear-gradient(135deg,rgba(251,191,36,.18),rgba(251,113,133,.16));text-align:center}
+#quote{font-size:18px;font-weight:600}
+.confetti{position:fixed;top:-12px;width:8px;height:12px;z-index:9;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.hero,section.show{animation:none}}
 </style>
 </head>
 <body>
@@ -3290,16 +3312,21 @@ section{display:none}section.show{display:block}
 </header>
 
 <section id="home">
- <p class="mute" id="hello"></p>
+ <h1 id="hello" style="margin-bottom:12px"></h1>
+ <div class="card" id="nameCard" hidden><input class="field" id="nameIn" maxlength="30" autocomplete="off"><button class="primary" id="saveNameBtn" data-t="saveName"></button></div>
+ <button id="aiOpen"><i>🤖</i><span><b id="aiTitle"></b><small data-t="bar"></small></span></button>
  <div class="card hero"><h1 data-t="hero"></h1><p data-t="heroSub"></p>
   <div class="row"><button class="primary" id="start" data-t="start"></button><button id="photo" data-t="photo"></button></div></div>
  <div class="grid" id="quick"></div>
+ <h2 data-t="goal"></h2><div class="card goal"><div id="ring"></div><b id="goalText"></b></div>
  <h2 data-t="tools"></h2><div class="grid" id="toolGrid"></div>
  <h2 data-t="daily"></h2>
  <div class="card"><div class="scroll" id="dailyMath"></div><button class="primary" id="dailySolve" data-t="try"></button></div>
  <h2 data-t="progress"></h2>
  <div class="card stats" id="stats"></div>
+ <h2 data-t="moti"></h2><div class="card moti"><p id="quote"></p><button id="moreQuote" data-t="another"></button></div>
 </section>
+<section id="chat"><div id="aiSetup"></div><div id="msgs"></div><div class="chatline"><input class="field" id="say" autocomplete="off"><button class="primary" id="sendBtn" aria-label="Send">➤</button></div></section>
 
 <section id="solve">
  <math-field id="mf" math-virtual-keyboard-policy="manual"></math-field>
@@ -4052,13 +4079,14 @@ const inTg=!!(tg&&tg.initData);
 let store={history:[],solved:0,right:0,tried:0,days:[]};
 try{Object.assign(store,JSON.parse(localStorage.getItem("mt")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("mt",JSON.stringify(store))}catch(e){}};
-let lang=store.lang||({ru:"ru",en:"en"})[tg&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code]||"uz";
+const urlLang=new URLSearchParams(location.search).get("lang");
+let lang=store.lang||(["uz","ru","en"].includes(urlLang)&&urlLang)||({ru:"ru",en:"en"})[tg&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code]||"uz";
 const t=k=>T[lang][k]||k;
 const buzz=k=>{try{tg.HapticFeedback[k==="tap"?"impactOccurred":"notificationOccurred"](k==="tap"?"light":k)}catch(e){}};
 const el=(tag,props,...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 const math=(tex,display=true)=>{const n=el("div",{className:"scroll"});if(window.katex)katex.render(tex,n,{displayMode:display,throwOnError:false});else n.textContent=tex;return n};
 const day=(d=new Date())=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
-function activity(){const d=day();if(!store.days.includes(d))store.days=[...store.days,d].slice(-400);save()}
+function activity(){const d=day();if(!store.days.includes(d))store.days=[...store.days,d].slice(-400);const n=store.today&&store.today.d===d?store.today.n+1:1;store.today={d,n};save();if(n===5&&window.booted)confetti()}
 function streak(){let n=0,d=new Date();if(!store.days.includes(day(d)))d.setDate(d.getDate()-1);while(store.days.includes(day(d))){n++;d.setDate(d.getDate()-1)}return n}
 
 /* solver: SymPy in a worker, so a slow problem can be stopped */
@@ -4142,12 +4170,13 @@ function checkAnswer(){
  if(v===null){$("verdict").textContent=t("num");return}
  const ok=Math.abs(v-current.ans)<1e-9;
  if(!counted){counted=true;record(current.topic,current.tex,current.ans,ok)}
- $("verdict").textContent=t(ok?"right":"wrong");buzz(ok?"success":"error")}
+ $("verdict").textContent=t(ok?"right":"wrong");buzz(ok?"success":"error");if(ok)confetti()}
 
 function go(id){
  document.querySelectorAll("section").forEach(s=>s.classList.toggle("show",s.id===id));
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.id===id));
  try{id==="home"?tg.BackButton.hide():tg.BackButton.show()}catch(e){}
+ if(id==="home"&&window.booted)drawPlus();
  scrollTo(0,0)}
 function draw(){
  document.documentElement.lang=lang;
@@ -4289,8 +4318,8 @@ function finishExam(){
  const weak=[...new Set(done.q.filter(q=>!good(q)).map(q=>TN[lang][Object.keys(GEN).indexOf(q.topic)]))];
  $("examBox").replaceChildren(el("h2",{textContent:`${t("result")}: ${score}/10`}),...(weak.length?[el("p",{textContent:`${t("weak")}: ${weak.join(", ")}`})]:[]),
   ...done.q.map(q=>el("div",{className:"card"},math(q.tex),el("small",{textContent:`${good(q)?"✅":"❌"} ${t("yourAns")}: ${q.given===undefined?"—":+q.given.toFixed(4)} · ${t("correct")}: ${+q.ans.toFixed(4)}`}))),
-  el("button",{className:"primary",textContent:t("begin"),onclick:startExam}));
- buzz("success")}
+  el("button",{className:"primary",textContent:t("begin"),onclick:startExam}),el("button",{textContent:t("share"),onclick:()=>share(score)}));
+ buzz("success");if(score>=8)confetti()}
 
 /* hints: reveal the solution one step at a time */
 async function hinted(){
@@ -4307,11 +4336,107 @@ async function hinted(){
 
 function drawExtra(){
  $("toolGrid").replaceChildren(...[["graph","📈"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,icon])=>el("button",{onclick:()=>go(id)},el("b",{textContent:icon}),t(id))));
- $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook()}
+ $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady)drawPlus()}
 function setupExtra(){
  $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;$("plot").onclick=plot;
  $("zin").onclick=()=>{range=Math.max(2,range/2);plot()};$("zout").onclick=()=>{range=Math.min(160,range*2);plot()};
- $("checkWork").onclick=checkWork;$("examStart").onclick=startExam;drawExtra()}
+ $("checkWork").onclick=checkWork;$("examStart").onclick=startExam;drawExtra();setupPlus();window.plusReady=true}
+
+/* ---------- name, assistant, motivation, daily goal, confetti, design ---------- */
+const P2={
+uz:{morning:"Xayrli tong",noon:"Xayrli kun",evening:"Xayrli kech",hi:"Salom",askName:"Ismingiz nima?",saveName:"Saqlash",assistant:"AI yordamchi",helper:"Yordamchi",bar:"Savolingiz bormi? Mendan so'rang",type:"Savol yoki misol yozing…",hello:"Salom{n}! Misol yozing (masalan 2x+5=15) yoki mavzu nomini yozing: logarifm, diskriminant, foiz…",dunno:"Buni tushunmadim. Misolni yozing (2x+5=15) yoki mavzu: logarifm, ildiz, kvadrat tenglama, foiz, kasr, hosila, integral, trigonometriya, Pifagor, progressiya.",connect:"🔑 AI ulash",disconnect:"Kalitni o'chirish",keyHint:"Gemini API kalitingiz (faqat shu telefonda saqlanadi)",keyBad:"Kalit ishlamadi. Tekshirib qayta kiriting.",aiFail:"AI javob bermadi. Keyinroq urinib ko'ring.",aiOn:"AI rejimi yoqilgan. Javoblarni tekshirib oling.",thinking:"O'ylayapman…",goal:"Bugungi maqsad",goalDone:"Maqsad bajarildi! 🎉",goalLeft:"yana {k} ta",moti:"Motivatsiya",another:"Yana bittasi",share:"📤 Natijani ulashish",shareText:"Math Tutor imtihonida natijam: {s}/10. Sen ham sinab ko'r!"},
+ru:{morning:"Доброе утро",noon:"Добрый день",evening:"Добрый вечер",hi:"Привет",askName:"Как вас зовут?",saveName:"Сохранить",assistant:"AI помощник",helper:"Помощник",bar:"Есть вопрос? Спросите меня",type:"Вопрос или пример…",hello:"Привет{n}! Напишите пример (например 2x+5=15) или тему: логарифм, дискриминант, проценты…",dunno:"Не понял. Напишите пример (2x+5=15) или тему: логарифм, корень, квадратное уравнение, проценты, дроби, производная, интеграл, тригонометрия, Пифагор, прогрессия.",connect:"🔑 Подключить AI",disconnect:"Удалить ключ",keyHint:"Ваш ключ Gemini API (хранится только на телефоне)",keyBad:"Ключ не подошёл. Проверьте и введите снова.",aiFail:"AI не ответил. Попробуйте позже.",aiOn:"Режим AI включён. Проверяйте ответы.",thinking:"Думаю…",goal:"Цель на сегодня",goalDone:"Цель выполнена! 🎉",goalLeft:"ещё {k}",moti:"Мотивация",another:"Ещё",share:"📤 Поделиться",shareText:"Мой результат на экзамене Math Tutor: {s}/10. Попробуй тоже!"},
+en:{morning:"Good morning",noon:"Good afternoon",evening:"Good evening",hi:"Hi",askName:"What's your name?",saveName:"Save",assistant:"AI assistant",helper:"Helper",bar:"Got a question? Ask me",type:"Ask or type a problem…",hello:"Hi{n}! Type a problem (like 2x+5=15) or a topic: logarithm, discriminant, percent…",dunno:"I didn't get that. Type a problem (2x+5=15) or a topic: logarithm, root, quadratic, percent, fraction, derivative, integral, trigonometry, Pythagoras, progression.",connect:"🔑 Connect AI",disconnect:"Remove key",keyHint:"Your Gemini API key (stored on this phone only)",keyBad:"That key did not work. Check and enter it again.",aiFail:"AI did not answer. Try later.",aiOn:"AI mode is on. Double-check its answers.",thinking:"Thinking…",goal:"Today's goal",goalDone:"Goal reached! 🎉",goalLeft:"{k} to go",moti:"Motivation",another:"Another",share:"📤 Share result",shareText:"My Math Tutor exam score: {s}/10. Try it too!"}};
+for(const l in P2)Object.assign(T[l],P2[l]);
+
+const params=new URLSearchParams(location.search);
+const cleanName=s=>(s||"").replace(/[^\p{L}\p{M} '’`-]/gu,"").trim().slice(0,30);
+if(cleanName(params.get("name")))store.name=cleanName(params.get("name"));
+store.ai=params.get("ai")==="1"||(!inTg&&!!store.ai);
+
+const QUOTES={
+uz:["Har bir yechilgan misol seni kuchliroq qiladi.","Xato qildingmi? Demak, o'rganyapsan.","Bugungi 10 daqiqa ertangi ishonchga aylanadi.","Qiyin misol — miyaning sport zali.","Tushunmaslik to'xtash emas, savol berish vaqti.","Kichik qadamlar katta natija beradi.","Kechagi o'zingdan bir misol oldinda bo'l."],
+ru:["Каждая решённая задача делает тебя сильнее.","Ошибся? Значит, учишься.","10 минут сегодня — уверенность завтра.","Трудная задача — это тренажёр для ума.","Непонятно — повод задать вопрос, а не бросить.","Маленькие шаги дают большой результат.","Будь на одну задачу впереди себя вчерашнего."],
+en:["Every solved problem makes you stronger.","Made a mistake? That means you're learning.","Ten minutes today becomes confidence tomorrow.","A hard problem is a gym for your brain.","Being stuck is a cue to ask, not to quit.","Small steps add up to big results.","Stay one problem ahead of yesterday's you."]};
+let quoteShift=0;
+
+/* topic notes: [keywords, uz, ru, en, formula] */
+const KB=[
+["logarifm|логарифм|logarithm|\\blog\\b","Logarifm — asosni qaysi darajaga ko'tarsak son chiqishini bildiradi.","Логарифм — степень, в которую надо возвести основание.","A logarithm is the power you raise the base to.","\\log_a b=c \\iff a^c=b"],
+["diskriminant|дискриминант|discriminant|kvadrat|квадратн|quadratic","Kvadrat tenglamada avval diskriminant topiladi. D<0 bo'lsa haqiqiy ildiz yo'q.","Сначала находим дискриминант. Если D<0, действительных корней нет.","Find the discriminant first. If D<0 there are no real roots.","D=b^2-4ac,\\quad x=\\frac{-b\\pm\\sqrt D}{2a}"],
+["ildiz|корен|корн|root","Kvadrat ildiz — kvadrati shu songa teng bo'lgan manfiy bo'lmagan son.","Квадратный корень — неотрицательное число, квадрат которого равен данному.","A square root is the non-negative number whose square gives the value.","\\sqrt{a^2}=|a|,\\quad \\sqrt{ab}=\\sqrt a\\sqrt b"],
+["foiz|процент|percent","Foiz — sonning yuzdan bir qismi.","Процент — одна сотая числа.","A percent is one hundredth.","p\\%\\text{ of }N=\\frac{p\\cdot N}{100}"],
+["kasr|дроб|fraction","Kasrlarni qo'shish uchun umumiy maxrajga keltiriladi.","Чтобы сложить дроби, приведите к общему знаменателю.","To add fractions, use a common denominator.","\\frac ab+\\frac cd=\\frac{ad+cb}{bd}"],
+["hosila|производн|derivative","Hosila funksiyaning o'zgarish tezligini ko'rsatadi.","Производная показывает скорость изменения функции.","The derivative is the rate of change.","(x^n)'=nx^{n-1}"],
+["integral|интеграл","Integral — hosilaga teskari amal va egri chiziq ostidagi yuza.","Интеграл — действие, обратное производной, и площадь под кривой.","Integration reverses differentiation and gives area under a curve.","\\int x^n\\,dx=\\frac{x^{n+1}}{n+1}+C"],
+["trigonometr|тригонометр|sinus|синус","Asosiy ayniyat barcha burchaklar uchun to'g'ri.","Основное тождество верно для любого угла.","The basic identity holds for every angle.","\\sin^2x+\\cos^2x=1"],
+["pifagor|пифагор|pythagor","To'g'ri burchakli uchburchakda gipotenuza kvadrati katetlar kvadratlari yig'indisiga teng.","Квадрат гипотенузы равен сумме квадратов катетов.","The hypotenuse squared equals the sum of the legs squared.","c^2=a^2+b^2"],
+["progress|прогресс","Arifmetik progressiyada har bir had oldingisidan d ga farq qiladi.","В арифметической прогрессии разность соседних членов постоянна.","An arithmetic progression has a constant difference.","a_n=a_1+(n-1)d"]];
+
+/* assistant chat */
+const chat=[];let busy=false;
+const aiKey=()=>{try{return localStorage.getItem("mtk")||""}catch(e){return""}};
+const setKey=v=>{try{v?localStorage.setItem("mtk",v):localStorage.removeItem("mtk")}catch(e){}};
+function bubble(who,...content){const b=el("div",{className:"msg "+who},...content);$("msgs").append(b);b.scrollIntoView({block:"end"});return b}
+function aiBar(){
+ const box=$("aiSetup");box.replaceChildren();
+ if(!store.ai)return;
+ if(aiKey())box.append(el("small",{textContent:t("aiOn")}),el("button",{textContent:t("disconnect"),onclick:()=>{setKey("");aiBar();drawPlus()}}));
+ else box.append(el("button",{textContent:t("connect"),onclick:()=>{
+  const input=el("input",{type:"password",className:"field",placeholder:t("keyHint"),autocomplete:"off"});
+  box.replaceChildren(input,el("button",{className:"primary",textContent:t("saveName"),onclick:()=>{if(input.value.trim()){setKey(input.value.trim());aiBar();drawPlus()}}}))}}))}
+async function askAI(){
+ const system=`You are a patient math tutor. Reply in ${({uz:"Uzbek",ru:"Russian",en:"English"})[lang]}. Keep it short. Plain text with Unicode math, never LaTeX or markdown. Stick to mathematics and studying.`+(store.name?` The user's name is ${store.name}.`:"");
+ const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{method:"POST",
+  headers:{"content-type":"application/json","x-goog-api-key":aiKey()},signal:AbortSignal.timeout(60000),
+  body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:chat.slice(-10)})});
+ if(!res.ok)throw new Error([400,401,403].includes(res.status)?"keyBad":"aiFail");
+ const text=(await res.json()).candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();
+ if(!text)throw new Error("aiFail");return text}
+async function offline(text){
+ const topic=KB.find(k=>new RegExp(k[0],"i").test(text));
+ const problem=text.replace(/^\s*(yech(ib ber)?|hisobla|реши(те)?|вычисли|solve|calculate)\s*:?\s*/i,"").replace(/\s*(ni )?(yech(ib ber)?|hisobla)\s*$/i,"").replace(/\?+$/,"");
+ if(/\d|=/.test(problem)&&ready&&!pending){const r=await ask(problem);
+  if(r.ok){store.solved++;activity();return[el("small",{textContent:t("answer")}),math(r.answer),el("button",{textContent:t("steps"),onclick:()=>{go("solve");$("out").replaceChildren(card(r))}})]}}
+ if(topic)return[el("div",{textContent:topic[["uz","ru","en"].indexOf(lang)+1]}),math(topic[4])];
+ return[t("dunno")]}
+async function send(){
+ const text=$("say").value.trim().slice(0,600);if(!text||busy)return;
+ busy=true;$("say").value="";bubble("me",text);const wait=bubble("bot",t("thinking"));
+ try{
+  if(store.ai&&aiKey()){chat.push({role:"user",parts:[{text}]});
+   try{const reply=await askAI();chat.push({role:"model",parts:[{text:reply}]});wait.replaceChildren(reply)}
+   catch(e){chat.pop();wait.replaceChildren(t(e.message==="keyBad"?"keyBad":"aiFail"))}}
+  else wait.replaceChildren(...await offline(text))
+ }finally{busy=false;wait.scrollIntoView({block:"end"})}}
+
+/* daily goal and confetti */
+const GOAL=5;
+const doneToday=()=>store.today&&store.today.d===day()?store.today.n:0;
+function confetti(){
+ if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+ for(let i=0;i<60;i++){const p=el("i",{className:"confetti"});
+  p.style.cssText=`left:${Math.random()*100}vw;background:hsl(${Math.random()*360},90%,62%);animation-delay:${Math.random()*.4}s;animation-duration:${1.4+Math.random()}s`;
+  document.body.append(p);setTimeout(()=>p.remove(),3000)}}
+function share(score){const url="https://t.me/share/url?url="+encodeURIComponent(location.origin+location.pathname)+"&text="+encodeURIComponent(t("shareText").replace("{s}",score));
+ try{tg.openTelegramLink(url)}catch(e){open(url)}}
+
+function drawPlus(){
+ const hour=new Date().getHours(),part=hour<5?"evening":hour<12?"morning":hour<18?"noon":"evening";
+ $("hello").textContent=store.name?`${t(part)}, ${store.name} 👋`:`${t(part)} 👋`;
+ $("nameCard").hidden=!!store.name;$("nameIn").placeholder=t("askName");
+ $("aiTitle").textContent=t(store.ai?"assistant":"helper");$("say").placeholder=t("type");
+ const n=doneToday();$("ring").style.setProperty("--p",Math.min(100,n/GOAL*100)+"%");$("ring").dataset.n=`${Math.min(n,GOAL)}/${GOAL}`;
+ $("goalText").textContent=n>=GOAL?t("goalDone"):t("goalLeft").replace("{k}",GOAL-n);
+ const list=QUOTES[lang];$("quote").textContent=list[(Math.floor(Date.now()/864e5)+quoteShift)%list.length];
+ if(!$("msgs").childElementCount||$("msgs").dataset.lang!==lang){$("msgs").dataset.lang=lang;$("msgs").replaceChildren();chat.length=0;bubble("bot",t("hello").replace("{n}",store.name?", "+store.name:""))}}
+function setupPlus(){
+ $("saveNameBtn").onclick=()=>{const v=cleanName($("nameIn").value);if(v){store.name=v;save();$("msgs").replaceChildren();drawPlus();confetti()}};
+ $("aiOpen").onclick=()=>{go("chat");aiBar()};$("sendBtn").onclick=send;
+ $("say").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+ $("moreQuote").onclick=()=>{quoteShift++;drawPlus();buzz("tap")};
+ save();aiBar();drawPlus();
+ if(params.get("tab")==="chat")go("chat")}
 
 addEventListener("DOMContentLoaded",async()=>{
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
