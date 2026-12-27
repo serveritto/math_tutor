@@ -3301,6 +3301,27 @@ nav .on{background:rgba(124,92,255,.18);border-radius:14px}
 #quote{font-size:18px;font-weight:600}
 .confetti{position:fixed;top:-12px;width:8px;height:12px;z-index:9;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+/* modern look */
+body{font-family:"Nunito",ui-rounded,system-ui,sans-serif}
+#aiOpen img{width:54px;height:54px;border-radius:50%;animation:bob 3s ease-in-out infinite}
+.hero{position:relative;overflow:hidden;border-radius:26px;padding:20px}
+.hero img{position:absolute;right:-6px;top:-6px;width:96px;height:96px;border-radius:0 0 0 40px;opacity:.95}
+.hero h1,.hero p{max-width:66%}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-4deg)}}
+.grid button{border-radius:22px;border:0;color:#fff;min-height:96px;font-weight:700;box-shadow:0 10px 22px rgba(0,0,0,.22)}
+.grid button b{color:#fff;font-size:26px;margin-bottom:6px}
+.grid button:nth-child(8n+1){background:linear-gradient(140deg,#7c5cff,#5b3fd6)}
+.grid button:nth-child(8n+2){background:linear-gradient(140deg,#0ea5c9,#2563eb)}
+.grid button:nth-child(8n+3){background:linear-gradient(140deg,#f472b6,#c0267a)}
+.grid button:nth-child(8n+4){background:linear-gradient(140deg,#10b981,#047857)}
+.grid button:nth-child(8n+5){background:linear-gradient(140deg,#f59e0b,#d9531e)}
+.grid button:nth-child(8n+6){background:linear-gradient(140deg,#6366f1,#3730a3)}
+.grid button:nth-child(8n+7){background:linear-gradient(140deg,#fb7185,#be123c)}
+.grid button:nth-child(8n){background:linear-gradient(140deg,#14b8a6,#0e7490)}
+nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:26px;padding:6px;box-shadow:0 12px 34px rgba(0,0,0,.35)}
+nav button[data-id=chat] b{width:46px;height:46px;margin:-22px auto 0;border-radius:50%;background:linear-gradient(135deg,var(--violet),var(--cyan));display:grid;place-items:center;font-size:24px;box-shadow:0 0 18px rgba(124,92,255,.7)}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0}#chips button{white-space:nowrap;font-size:13px;border-radius:20px}
+.chatline{bottom:86px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.hero,section.show{animation:none}}
 </style>
@@ -3314,8 +3335,8 @@ nav .on{background:rgba(124,92,255,.18);border-radius:14px}
 <section id="home">
  <h1 id="hello" style="margin-bottom:12px"></h1>
  <div class="card" id="nameCard" hidden><input class="field" id="nameIn" maxlength="30" autocomplete="off"><button class="primary" id="saveNameBtn" data-t="saveName"></button></div>
- <button id="aiOpen"><i>🤖</i><span><b id="aiTitle"></b><small data-t="bar"></small></span></button>
- <div class="card hero"><h1 data-t="hero"></h1><p data-t="heroSub"></p>
+ <button id="aiOpen"><img class="mascot" alt=""><span><b id="aiTitle"></b><small data-t="bar"></small></span></button>
+ <div class="card hero"><img class="mascot" alt=""><h1 data-t="hero"></h1><p data-t="heroSub"></p>
   <div class="row"><button class="primary" id="start" data-t="start"></button><button id="photo" data-t="photo"></button></div></div>
  <div class="grid" id="quick"></div>
  <h2 data-t="goal"></h2><div class="card goal"><div id="ring"></div><b id="goalText"></b></div>
@@ -3326,7 +3347,7 @@ nav .on{background:rgba(124,92,255,.18);border-radius:14px}
  <div class="card stats" id="stats"></div>
  <h2 data-t="moti"></h2><div class="card moti"><p id="quote"></p><button id="moreQuote" data-t="another"></button></div>
 </section>
-<section id="chat"><div id="aiSetup"></div><div id="msgs"></div><div class="chatline"><input class="field" id="say" autocomplete="off"><button class="primary" id="sendBtn" aria-label="Send">➤</button></div></section>
+<section id="chat"><div id="aiSetup"></div><div id="msgs"></div><div id="chips"></div><div class="chatline"><input class="field" id="say" autocomplete="off"><button class="primary" id="sendBtn" aria-label="Send">➤</button></div></section>
 
 <section id="solve">
  <math-field id="mf" math-virtual-keyboard-policy="manual"></math-field>
@@ -4177,6 +4198,7 @@ function go(id){
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.id===id));
  try{id==="home"?tg.BackButton.hide():tg.BackButton.show()}catch(e){}
  if(id==="home"&&window.booted)drawPlus();
+ if(id==="chat"&&window.plusReady)aiBar();
  scrollTo(0,0)}
 function draw(){
  document.documentElement.lang=lang;
@@ -4186,7 +4208,7 @@ function draw(){
  $("dailyMath").replaceChildren(math(daily()));
  for(const id of["stats","stats2"])$(id).replaceChildren(...[["solved",store.solved],["accuracy",store.tried?Math.round(100*store.right/store.tried)+"%":"—"],["streak",streak()]].map(([k,v])=>el("div",{},el("b",{textContent:v}),el("small",{textContent:t(k)}))));
  $("history").replaceChildren(...(store.history.length?store.history.map(h=>el("div",{className:"card",onclick:()=>load(h.q)},math(h.q),el("small",{textContent:t("answer")}),math(h.a))):[el("p",{className:"mute",textContent:t("empty")})]));
- $("nav").replaceChildren(...[["home","⌂"],["solve","∑"],["practice","✎"],["profile","☺"]].map(([id,icon])=>{const b=el("button",{onclick:()=>go(id),className:$(id).classList.contains("show")?"on":""},el("b",{textContent:icon}),t(id));b.dataset.id=id;return b}));
+ $("nav").replaceChildren(...[["home","🏠"],["solve","🧮"],["chat","🦉"],["practice","🎯"],["profile","👤"]].map(([id,icon])=>{const b=el("button",{onclick:()=>go(id),className:$(id).classList.contains("show")?"on":""},el("b",{textContent:icon}),id==="chat"?"Matik":t(id));b.dataset.id=id;return b}));
  $("tools").replaceChildren(...[["undo",()=>cmd("undo")],["redo",()=>cmd("redo")],["clearF",()=>{mf.setValue("");$("out").replaceChildren()}],["copyTex",()=>copy(mf.getValue("latex"))],["copy",()=>copy(mf.getValue("ascii-math"))]].map(([k,f])=>el("button",{textContent:t(k),onclick:f,style:"font-size:12px;padding:6px"})));
  const chosen=$("topic").value||"linear";
  $("topic").replaceChildren(...Object.keys(GEN).map((k,i)=>el("option",{value:k,textContent:TN[lang][i]})));$("topic").value=chosen;
@@ -4347,12 +4369,25 @@ const P2={
 uz:{morning:"Xayrli tong",noon:"Xayrli kun",evening:"Xayrli kech",hi:"Salom",askName:"Ismingiz nima?",saveName:"Saqlash",assistant:"AI yordamchi",helper:"Yordamchi",bar:"Savolingiz bormi? Mendan so'rang",type:"Savol yoki misol yozing…",hello:"Salom{n}! Misol yozing (masalan 2x+5=15) yoki mavzu nomini yozing: logarifm, diskriminant, foiz…",dunno:"Buni tushunmadim. Misolni yozing (2x+5=15) yoki mavzu: logarifm, ildiz, kvadrat tenglama, foiz, kasr, hosila, integral, trigonometriya, Pifagor, progressiya.",connect:"🔑 AI ulash",disconnect:"Kalitni o'chirish",keyHint:"Gemini API kalitingiz (faqat shu telefonda saqlanadi)",keyBad:"Kalit ishlamadi. Tekshirib qayta kiriting.",aiFail:"AI javob bermadi. Keyinroq urinib ko'ring.",aiOn:"AI rejimi yoqilgan. Javoblarni tekshirib oling.",thinking:"O'ylayapman…",goal:"Bugungi maqsad",goalDone:"Maqsad bajarildi! 🎉",goalLeft:"yana {k} ta",moti:"Motivatsiya",another:"Yana bittasi",share:"📤 Natijani ulashish",shareText:"Math Tutor imtihonida natijam: {s}/10. Sen ham sinab ko'r!"},
 ru:{morning:"Доброе утро",noon:"Добрый день",evening:"Добрый вечер",hi:"Привет",askName:"Как вас зовут?",saveName:"Сохранить",assistant:"AI помощник",helper:"Помощник",bar:"Есть вопрос? Спросите меня",type:"Вопрос или пример…",hello:"Привет{n}! Напишите пример (например 2x+5=15) или тему: логарифм, дискриминант, проценты…",dunno:"Не понял. Напишите пример (2x+5=15) или тему: логарифм, корень, квадратное уравнение, проценты, дроби, производная, интеграл, тригонометрия, Пифагор, прогрессия.",connect:"🔑 Подключить AI",disconnect:"Удалить ключ",keyHint:"Ваш ключ Gemini API (хранится только на телефоне)",keyBad:"Ключ не подошёл. Проверьте и введите снова.",aiFail:"AI не ответил. Попробуйте позже.",aiOn:"Режим AI включён. Проверяйте ответы.",thinking:"Думаю…",goal:"Цель на сегодня",goalDone:"Цель выполнена! 🎉",goalLeft:"ещё {k}",moti:"Мотивация",another:"Ещё",share:"📤 Поделиться",shareText:"Мой результат на экзамене Math Tutor: {s}/10. Попробуй тоже!"},
 en:{morning:"Good morning",noon:"Good afternoon",evening:"Good evening",hi:"Hi",askName:"What's your name?",saveName:"Save",assistant:"AI assistant",helper:"Helper",bar:"Got a question? Ask me",type:"Ask or type a problem…",hello:"Hi{n}! Type a problem (like 2x+5=15) or a topic: logarithm, discriminant, percent…",dunno:"I didn't get that. Type a problem (2x+5=15) or a topic: logarithm, root, quadratic, percent, fraction, derivative, integral, trigonometry, Pythagoras, progression.",connect:"🔑 Connect AI",disconnect:"Remove key",keyHint:"Your Gemini API key (stored on this phone only)",keyBad:"That key did not work. Check and enter it again.",aiFail:"AI did not answer. Try later.",aiOn:"AI mode is on. Double-check its answers.",thinking:"Thinking…",goal:"Today's goal",goalDone:"Goal reached! 🎉",goalLeft:"{k} to go",moti:"Motivation",another:"Another",share:"📤 Share result",shareText:"My Math Tutor exam score: {s}/10. Try it too!"}};
+Object.assign(P2.uz,{assistant:"Matik — AI yordamchi",helper:"Matik — yordamchi",bar:"Keling, birga yechamiz!",hello:"Salom{n}! Men Matikman 🦉 Misol yozing yoki biror narsa so'rang.",dunno:"Hozir AI'siz ishlayapman, shuning uchun bunga javob bera olmayman. Misol yoki mavzu yozing, masalan: 2x+5=15, logarifm, foiz.",keySaved:"AI ulandi ✅ Endi bemalol gaplashamiz.",c1:"Logarifm nima?",c2:"2x+5=15",c3:"Diskriminant",c4:"Nima qila olasan?"});
+Object.assign(P2.ru,{assistant:"Матик — AI помощник",helper:"Матик — помощник",bar:"Давай решим вместе!",hello:"Привет{n}! Я Матик 🦉 Напиши пример или спроси что-нибудь.",dunno:"Сейчас я без AI и на это ответить не могу. Напиши пример или тему: 2x+5=15, логарифм, проценты.",keySaved:"AI подключён ✅ Теперь можно общаться.",c1:"Что такое логарифм?",c2:"2x+5=15",c3:"Дискриминант",c4:"Что ты умеешь?"});
+Object.assign(P2.en,{assistant:"Matik — AI assistant",helper:"Matik — helper",bar:"Let's solve it together!",hello:"Hi{n}! I'm Matik 🦉 Type a problem or ask me something.",dunno:"I'm running without AI right now, so I can't answer that. Type a problem or a topic: 2x+5=15, logarithm, percent.",keySaved:"AI connected ✅ Let's chat.",c1:"What is a logarithm?",c2:"2x+5=15",c3:"Discriminant",c4:"What can you do?"});
 for(const l in P2)Object.assign(T[l],P2[l]);
-
+const AI_URL="https://matik.sarvarbekulugbekov0.workers.dev/";
+try{localStorage.removeItem("mtk")}catch(e){} /* old own-key mode */
+const MASCOT="data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b6bff"/><stop offset="1" stop-color="#35d0ff"/></linearGradient><linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc56b"/><stop offset="1" stop-color="#ff9a5a"/></linearGradient></defs><rect width="200" height="200" fill="url(#bg)"/><path d="M45 72 Q42 42 66 52 Q100 36 134 52 Q158 42 155 72 Q172 100 164 138 Q150 182 100 182 Q50 182 36 138 Q28 100 45 72Z" fill="url(#body)"/><ellipse cx="100" cy="146" rx="38" ry="32" fill="#fff1d6"/><circle cx="73" cy="100" r="30" fill="#fff"/><circle cx="127" cy="100" r="30" fill="#fff"/><circle cx="77" cy="102" r="17" fill="#2b2350"/><circle cx="123" cy="102" r="17" fill="#2b2350"/><circle cx="84" cy="94" r="7" fill="#fff"/><circle cx="130" cy="94" r="7" fill="#fff"/><circle cx="72" cy="109" r="3" fill="#fff"/><circle cx="118" cy="109" r="3" fill="#fff"/><path d="M90 122 Q100 116 110 122 L100 136Z" fill="#f2682f"/><ellipse cx="50" cy="128" rx="10" ry="6" fill="#ff7b8a" opacity=".6"/><ellipse cx="150" cy="128" rx="10" ry="6" fill="#ff7b8a" opacity=".6"/><path d="M100 22 L156 42 L100 62 L44 42Z" fill="#2b2350"/><path d="M72 52 L72 66 Q100 80 128 66 L128 52 L100 62Z" fill="#3b3170"/><path d="M150 44 L154 72" stroke="#ffd93d" stroke-width="4" fill="none"/><circle cx="155" cy="76" r="6" fill="#ffd93d"/></svg>`);
+/* everyday phrases, answered without AI: [pattern, uz, ru, en] */
+const SMALL=[
+["isming|ismingiz|ismng|isming|kimsan|kim san|как тебя зовут|кто ты|your name|who are you","Ismim Matik 🦉 Matematikada yordam beraman.","Меня зовут Матик 🦉 Помогаю с математикой.","I'm Matik 🦉 I help with maths."],
+["yaxwm|yaxshimi|qale|qanday|qande|как дела|how are you","Zo'rman, rahmat! O'zingiz-chi? Bugun qaysi mavzuni ko'ramiz?","Отлично, спасибо! А ты как? Какую тему разберём?","Great, thanks! How about you? Which topic today?"],
+["rahmat|raxmat|спасибо|thank","Arzimaydi! 😊","Не за что! 😊","You're welcome! 😊"],
+["nima qil|nima qila|yordam|что ты умеешь|помоги|what can you|help","Tenglama, tengsizlik, sistema, logarifm, hosila, integral yechaman va mavzularni tushuntiraman.","Решаю уравнения, неравенства, системы, логарифмы, производные, интегралы и объясняю темы.","I solve equations, inequalities, systems, logarithms, derivatives and integrals, and explain topics."],
+["^\\s*(salom|assalom|привет|здравствуй|hi\\b|hello|hey)","Salom! 👋 Qanday yordam beray?","Привет! 👋 Чем помочь?","Hi! 👋 How can I help?"]];
 const params=new URLSearchParams(location.search);
 const cleanName=s=>(s||"").replace(/[^\p{L}\p{M} '’`-]/gu,"").trim().slice(0,30);
 if(cleanName(params.get("name")))store.name=cleanName(params.get("name"));
-store.ai=params.get("ai")==="1"||(!inTg&&!!store.ai);
+const AI_TXT={uz:["AI xato qilishi mumkin, javobni tekshiring.","Bugungi AI limiti tugadi. Ertaga davom etamiz.","AI hozir javob bermadi"],ru:["AI может ошибаться, проверяйте ответы.","Лимит AI на сегодня закончился. Продолжим завтра.","AI сейчас не ответил"],en:["AI can make mistakes, check its answers.","Today's AI limit is used up. Let's continue tomorrow.","AI did not answer"]};
+const aiText=i=>AI_TXT[lang][i];
 
 const QUOTES={
 uz:["Har bir yechilgan misol seni kuchliroq qiladi.","Xato qildingmi? Demak, o'rganyapsan.","Bugungi 10 daqiqa ertangi ishonchga aylanadi.","Qiyin misol — miyaning sport zali.","Tushunmaslik to'xtash emas, savol berish vaqti.","Kichik qadamlar katta natija beradi.","Kechagi o'zingdan bir misol oldinda bo'l."],
@@ -4375,39 +4410,37 @@ const KB=[
 
 /* assistant chat */
 const chat=[];let busy=false;
-const aiKey=()=>{try{return localStorage.getItem("mtk")||""}catch(e){return""}};
-const setKey=v=>{try{v?localStorage.setItem("mtk",v):localStorage.removeItem("mtk")}catch(e){}};
 function bubble(who,...content){const b=el("div",{className:"msg "+who},...content);$("msgs").append(b);b.scrollIntoView({block:"end"});return b}
-function aiBar(){
- const box=$("aiSetup");box.replaceChildren();
- if(!store.ai)return;
- if(aiKey())box.append(el("small",{textContent:t("aiOn")}),el("button",{textContent:t("disconnect"),onclick:()=>{setKey("");aiBar();drawPlus()}}));
- else box.append(el("button",{textContent:t("connect"),onclick:()=>{
-  const input=el("input",{type:"password",className:"field",placeholder:t("keyHint"),autocomplete:"off"});
-  box.replaceChildren(input,el("button",{className:"primary",textContent:t("saveName"),onclick:()=>{if(input.value.trim()){setKey(input.value.trim());aiBar();drawPlus()}}}))}}))}
+function aiBar(){$("aiSetup").replaceChildren(...(inTg?[el("small",{className:"mute",textContent:aiText(0)})]:[]))}
 async function askAI(){
- const system=`You are a patient math tutor. Reply in ${({uz:"Uzbek",ru:"Russian",en:"English"})[lang]}. Keep it short. Plain text with Unicode math, never LaTeX or markdown. Stick to mathematics and studying.`+(store.name?` The user's name is ${store.name}.`:"");
- const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{method:"POST",
-  headers:{"content-type":"application/json","x-goog-api-key":aiKey()},signal:AbortSignal.timeout(60000),
-  body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:chat.slice(-10)})});
- if(!res.ok)throw new Error([400,401,403].includes(res.status)?"keyBad":"aiFail");
- const text=(await res.json()).candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();
- if(!text)throw new Error("aiFail");return text}
-async function offline(text){
- const topic=KB.find(k=>new RegExp(k[0],"i").test(text));
+ const res=await fetch(AI_URL,{method:"POST",headers:{"content-type":"application/json"},signal:AbortSignal.timeout(60000),
+  body:JSON.stringify({initData:tg.initData,lang,messages:chat.slice(-8)})});
+ if(!res.ok)throw new Error(String(res.status));
+ const{text}=await res.json();if(!text)throw new Error("empty");return text}
+/* a plain problem goes to the exact solver, not to AI */
+async function solved(text){
  const problem=text.replace(/^\s*(yech(ib ber)?|hisobla|реши(те)?|вычисли|solve|calculate)\s*:?\s*/i,"").replace(/\s*(ni )?(yech(ib ber)?|hisobla)\s*$/i,"").replace(/\?+$/,"");
- if(/\d|=/.test(problem)&&ready&&!pending){const r=await ask(problem);
-  if(r.ok){store.solved++;activity();return[el("small",{textContent:t("answer")}),math(r.answer),el("button",{textContent:t("steps"),onclick:()=>{go("solve");$("out").replaceChildren(card(r))}})]}}
+ const words=problem.replace(/arcsin|arccos|arctan|sqrt|sin|cos|tan|cot|log|lim|ln|lg|pi/gi,"");
+ if(!/\d|=/.test(problem)||/\p{L}{3}/u.test(words)||!ready||pending)return null;
+ const r=await ask(problem);if(!r.ok)return null;
+ store.solved++;activity();
+ return[el("small",{textContent:t("answer")}),math(r.answer),el("button",{textContent:t("steps"),onclick:()=>{go("solve");$("out").replaceChildren(card(r))}})]}
+function offline(text){
+ const small=SMALL.find(k=>new RegExp(k[0],"i").test(text));
+ if(small&&!/\d/.test(text))return[small[["uz","ru","en"].indexOf(lang)+1]];
+ const topic=KB.find(k=>new RegExp(k[0],"i").test(text));
  if(topic)return[el("div",{textContent:topic[["uz","ru","en"].indexOf(lang)+1]}),math(topic[4])];
  return[t("dunno")]}
 async function send(){
  const text=$("say").value.trim().slice(0,600);if(!text||busy)return;
  busy=true;$("say").value="";bubble("me",text);const wait=bubble("bot",t("thinking"));
  try{
-  if(store.ai&&aiKey()){chat.push({role:"user",parts:[{text}]});
-   try{const reply=await askAI();chat.push({role:"model",parts:[{text:reply}]});wait.replaceChildren(reply)}
-   catch(e){chat.pop();wait.replaceChildren(t(e.message==="keyBad"?"keyBad":"aiFail"))}}
-  else wait.replaceChildren(...await offline(text))
+  const exact=await solved(text);
+  if(exact)wait.replaceChildren(...exact);
+  else if(inTg){chat.push({role:"user",content:text});
+   try{const reply=await askAI();chat.push({role:"assistant",content:reply});wait.replaceChildren(reply)}
+   catch(e){chat.pop();wait.replaceChildren(e.message==="429"?aiText(1):`${aiText(2)} (${e.message}).`,...(e.message==="429"?[]:[el("br"),...offline(text)]))}}
+  else wait.replaceChildren(...offline(text))
  }finally{busy=false;wait.scrollIntoView({block:"end"})}}
 
 /* daily goal and confetti */
@@ -4425,12 +4458,14 @@ function drawPlus(){
  const hour=new Date().getHours(),part=hour<5?"evening":hour<12?"morning":hour<18?"noon":"evening";
  $("hello").textContent=store.name?`${t(part)}, ${store.name} 👋`:`${t(part)} 👋`;
  $("nameCard").hidden=!!store.name;$("nameIn").placeholder=t("askName");
- $("aiTitle").textContent=t(store.ai?"assistant":"helper");$("say").placeholder=t("type");
+ $("aiTitle").textContent=t(inTg?"assistant":"helper");$("say").placeholder=t("type");
  const n=doneToday();$("ring").style.setProperty("--p",Math.min(100,n/GOAL*100)+"%");$("ring").dataset.n=`${Math.min(n,GOAL)}/${GOAL}`;
  $("goalText").textContent=n>=GOAL?t("goalDone"):t("goalLeft").replace("{k}",GOAL-n);
+ $("chips").replaceChildren(...["c1","c2","c3","c4"].map(k=>el("button",{textContent:t(k),onclick:()=>{$("say").value=t(k);send()}})));
  const list=QUOTES[lang];$("quote").textContent=list[(Math.floor(Date.now()/864e5)+quoteShift)%list.length];
  if(!$("msgs").childElementCount||$("msgs").dataset.lang!==lang){$("msgs").dataset.lang=lang;$("msgs").replaceChildren();chat.length=0;bubble("bot",t("hello").replace("{n}",store.name?", "+store.name:""))}}
 function setupPlus(){
+ document.querySelectorAll("img.mascot").forEach(i=>i.src=MASCOT);
  $("saveNameBtn").onclick=()=>{const v=cleanName($("nameIn").value);if(v){store.name=v;save();$("msgs").replaceChildren();drawPlus();confetti()}};
  $("aiOpen").onclick=()=>{go("chat");aiBar()};$("sendBtn").onclick=send;
  $("say").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
