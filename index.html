@@ -3274,6 +3274,7 @@ details{border-top:1px solid var(--line);padding:9px 0}summary{cursor:pointer;fo
 .err{color:var(--bad)}
 .field,textarea#work{display:block;width:100%;font:18px system-ui,sans-serif;padding:11px;margin:8px 0;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 progress{display:block;width:100%;height:8px;margin:4px 0 8px;accent-color:var(--violet)}
+.step{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:4px 0}.step b{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--violet),var(--cyan));color:#fff;display:grid;place-items:center;flex:none}.step span{flex:1;font-weight:700}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pad button{font-size:24px;padding:14px;touch-action:manipulation}
 canvas{display:block;touch-action:none;width:100%;background:var(--card);border-radius:16px;margin-top:8px}
 #badges{display:flex;flex-wrap:wrap;gap:6px}
@@ -3374,6 +3375,7 @@ nav button[data-id=chat] b{width:46px;height:46px;margin:-22px auto 0;border-rad
  <input class="field" id="g3" placeholder="y = sin x" autocomplete="off" autocapitalize="off" style="border-color:#fbbf24">
  <div class="row"><button class="primary" id="plot" data-t="draw"></button><button id="zin" data-t="zoomIn"></button><button id="zout" data-t="zoomOut"></button><button id="gcenter" data-t="reset"></button></div>
  <canvas id="canvas"></canvas><div id="ginfo"></div><p class="mute" data-t="graphHelp"></p></section>
+<section id="road"><h2 data-t="road"></h2><p class="mute" data-t="roadInfo"></p><div id="roadList"></div></section>
 <section id="speed"><h2 data-t="speed"></h2><div id="speedBox"></div></section>
 <section id="geo"><h2 data-t="geo"></h2><select id="shape" class="field"></select><div id="geoIn"></div><div id="geoOut"></div></section>
 <section id="checker"><h2 data-t="checker"></h2><p class="mute" data-t="checkHelp"></p>
@@ -4204,6 +4206,7 @@ function go(id){
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.id===id));
  try{id==="home"?tg.BackButton.hide():tg.BackButton.show()}catch(e){}
  if(id==="home"&&window.booted)drawPlus();
+ if(id==="road"&&window.plusReady)drawRoad();
  if(id==="graph"&&window.booted)requestAnimationFrame(plot);
  if(id==="chat"&&window.plusReady)aiBar();
  scrollTo(0,0)}
@@ -4343,7 +4346,7 @@ async function hinted(){
  next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
 
 function drawExtra(){
- $("toolGrid").replaceChildren(...[["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,icon])=>el("button",{onclick:()=>go(id)},el("b",{textContent:icon}),t(id))));
+ $("toolGrid").replaceChildren(...[["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,icon])=>el("button",{onclick:()=>go(id)},el("b",{textContent:icon}),t(id))));
  $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady){drawPlus();drawGames()}}
 function setupExtra(){
  $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;
@@ -4583,10 +4586,39 @@ function geoRun(){const[names,possible,results]=SHAPES[+$("shape").value],inputs
 
 function drawGames(){
  const chosen=$("shape").value||"0";$("shape").replaceChildren(...T[lang].shapes.map((s,i)=>el("option",{value:i,textContent:s})));$("shape").value=chosen;geoForm();
- if(!run)speedIdle()}
+ if(!run)speedIdle();drawRoad()}
 function setupGames(){$("plot").onclick=plot;$("shape").onchange=geoForm;touchGraph();drawGames();
  for(const n of[1,2,3])$("g"+n).addEventListener("keydown",e=>{if(e.key==="Enter")plot()});
  addEventListener("keydown",e=>{if(run&&$("speed").classList.contains("show")){if(/^\d$/.test(e.key))press(e.key);if(e.key==="Backspace")press("⌫")}})}
+
+/* ---------- topic roadmap: short lesson, worked example, practice ---------- */
+const P4={uz:{road:"Yo'l xaritasi",roadInfo:"Mavzuni tanlang: o'qing, misolni ko'ring, mashq qiling. ⭐ uchun kamida 5 ta to'g'ri va 80% aniqlik kerak.",example:"Misol",train:"Mashq qilish",hardOne:"Ikki ildiz bo'lsa, kattasini yozing."},
+ru:{road:"Карта тем",roadInfo:"Выберите тему: прочитайте, посмотрите пример, потренируйтесь. Для ⭐ нужно 5 верных и точность 80%.",example:"Пример",train:"Тренироваться",hardOne:"Если корней два, введите больший."},
+en:{road:"Roadmap",roadInfo:"Pick a topic: read, study the example, practise. A ⭐ needs 5 correct answers at 80% accuracy.",example:"Example",train:"Practise",hardOne:"If there are two roots, enter the larger one."}};
+for(const l in P4)Object.assign(T[l],P4[l]);
+GEN.percent=L=>{const p=[5,10,20,25,50][rnd(0,4)],n=20*rnd(1,10*L);return[`${p}\\%\\cdot ${n}`,p*n/100]};
+GEN.prog=L=>{const a=rnd(1,9),d=rnd(2,3+2*L),n=rnd(4,6+3*L);return L<3?[`a_1=${a},\\; d=${d},\\; a_{${n}}=?`,a+(n-1)*d]:[`a_1=${a},\\; d=${d},\\; S_{${n}}=?`,n*(2*a+(n-1)*d)/2]};
+TN.uz.push("Foiz","Progressiya");TN.ru.push("Проценты","Прогрессии");TN.en.push("Percent","Progressions");
+
+/* [topic, [uz, ru, en] rule, formula, worked example] */
+const ROAD=[
+["frac",["Umumiy maxrajga keltiring, suratlarni qo'shing, keyin qisqartiring.","Приведите к общему знаменателю, сложите числители и сократите.","Use a common denominator, add the numerators, then simplify."],"\\frac ab+\\frac cd=\\frac{ad+cb}{bd}","\\frac12+\\frac13=\\frac{3+2}{6}=\\frac56"],
+["percent",["Foiz yuzdan bir qism. Sonni foizga ko'paytirib, 100 ga bo'ling.","Процент это сотая часть. Умножьте число на процент и разделите на 100.","A percent is a hundredth. Multiply by the percent and divide by 100."],"p\\%\\cdot N=\\frac{pN}{100}","20\\%\\cdot 60=\\frac{20\\cdot 60}{100}=12"],
+["linear",["x li hadlarni bir tomonga, sonlarni ikkinchi tomonga o'tkazing. O'tganda ishora o'zgaradi.","Перенесите x в одну сторону, числа в другую. При переносе знак меняется.","Move x terms to one side and numbers to the other. The sign flips when you move a term."],"ax+b=c\\Rightarrow x=\\frac{c-b}{a}","3x+5=20\\Rightarrow 3x=15\\Rightarrow x=5"],
+["root",["Ildiz ostidagi ifoda manfiy bo'lmasin. Ikkala tomonni kvadratga ko'taring va tekshiring.","Под корнем не должно быть отрицательного числа. Возведите в квадрат и проверьте.","The radicand must not be negative. Square both sides, then check."],"\\sqrt{A}=b\\Rightarrow A=b^2,\\; b\\ge0","\\sqrt{x+5}=4\\Rightarrow x+5=16\\Rightarrow x=11"],
+["quad",["Diskriminantni toping: musbat bo'lsa 2 ta, nol bo'lsa 1 ta ildiz, manfiy bo'lsa haqiqiy ildiz yo'q.","Найдите дискриминант: больше нуля два корня, ноль один, меньше нуля действительных корней нет.","Find the discriminant: positive gives two roots, zero one, negative no real roots."],"x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}","x^2-5x+6=0,\\; D=1,\\; x_1=2,\\; x_2=3"],
+["log",["Logarifm darajani topadi. Logarifm ichidagi ifoda musbat bo'lishi shart.","Логарифм находит степень. Выражение под логарифмом должно быть положительным.","A logarithm finds the power. Its argument must be positive."],"\\log_a b=c\\iff a^c=b","\\log_2(x-3)=4\\Rightarrow x-3=16\\Rightarrow x=19"],
+["prog",["Har bir had oldingisidan d ga farq qiladi.","Каждый член отличается от предыдущего на d.","Each term differs from the previous one by d."],"a_n=a_1+(n-1)d,\\; S_n=\\frac{(a_1+a_n)n}{2}","a_1=2,\\; d=3,\\; a_5=2+4\\cdot3=14"]];
+let openTopic="";
+function drawRoad(){
+ const li=["uz","ru","en"].indexOf(lang);
+ $("roadList").replaceChildren(...ROAD.map(([key,rule,formula,example],n)=>{
+  const s=store.topics[key]||[0,0],star=s[0]>=5&&s[0]/s[1]>=.8,name=TN[lang][Object.keys(GEN).indexOf(key)];
+  const c=el("div",{className:"card"},el("button",{className:"step",onclick:()=>{openTopic=openTopic===key?"":key;drawRoad();buzz("tap")}},
+   el("b",{textContent:star?"⭐":String(n+1)}),el("span",{textContent:name}),el("small",{textContent:s[1]?`${s[0]}/${s[1]}`:""})),el("progress",{max:5,value:Math.min(5,s[0])}));
+  if(openTopic===key)c.append(el("p",{textContent:rule[li]}),math(formula),el("small",{textContent:t("example")}),math(example),
+   el("button",{className:"primary",textContent:t("train"),onclick:()=>{go("practice");$("topic").value=key;newTask()}}));
+  return c}))}
 
 addEventListener("DOMContentLoaded",async()=>{
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
