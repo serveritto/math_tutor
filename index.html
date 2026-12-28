@@ -3274,7 +3274,8 @@ details{border-top:1px solid var(--line);padding:9px 0}summary{cursor:pointer;fo
 .err{color:var(--bad)}
 .field,textarea#work{display:block;width:100%;font:18px system-ui,sans-serif;padding:11px;margin:8px 0;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 progress{display:block;width:100%;height:8px;margin:4px 0 8px;accent-color:var(--violet)}
-canvas{width:100%;aspect-ratio:1;background:var(--card);border-radius:16px;margin-top:8px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pad button{font-size:24px;padding:14px;touch-action:manipulation}
+canvas{display:block;touch-action:none;width:100%;background:var(--card);border-radius:16px;margin-top:8px}
 #badges{display:flex;flex-wrap:wrap;gap:6px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;border:0;background:none;font-size:12px;color:var(--mute);padding:4px}nav b{display:block;font-size:19px}
@@ -3367,9 +3368,14 @@ nav button[data-id=chat] b{width:46px;height:46px;margin:-22px auto 0;border-rad
   <p id="verdict"></p></div>
 </section>
 
-<section id="graph"><h2 data-t="graph"></h2><input class="field" id="gfn" value="x^2-4" autocomplete="off">
- <div class="row"><button class="primary" id="plot" data-t="draw"></button><button id="zin" data-t="zoomIn"></button><button id="zout" data-t="zoomOut"></button></div>
- <canvas id="canvas"></canvas><p id="ginfo"></p></section>
+<section id="graph"><h2 data-t="graph"></h2>
+ <input class="field" id="g1" value="x^2-4" autocomplete="off" autocapitalize="off" style="border-color:#35d0ff">
+ <input class="field" id="g2" placeholder="y = 2x+1" autocomplete="off" autocapitalize="off" style="border-color:#f472b6">
+ <input class="field" id="g3" placeholder="y = sin x" autocomplete="off" autocapitalize="off" style="border-color:#fbbf24">
+ <div class="row"><button class="primary" id="plot" data-t="draw"></button><button id="zin" data-t="zoomIn"></button><button id="zout" data-t="zoomOut"></button><button id="gcenter" data-t="reset"></button></div>
+ <canvas id="canvas"></canvas><div id="ginfo"></div><p class="mute" data-t="graphHelp"></p></section>
+<section id="speed"><h2 data-t="speed"></h2><div id="speedBox"></div></section>
+<section id="geo"><h2 data-t="geo"></h2><select id="shape" class="field"></select><div id="geoIn"></div><div id="geoOut"></div></section>
 <section id="checker"><h2 data-t="checker"></h2><p class="mute" data-t="checkHelp"></p>
  <textarea id="work" rows="6" autocapitalize="off" spellcheck="false" placeholder="2x+3=11&#10;2x=14&#10;x=7"></textarea>
  <button class="primary" id="checkWork" data-t="checkBtn" style="width:100%"></button><div id="wout" style="margin-top:12px"></div></section>
@@ -4198,6 +4204,7 @@ function go(id){
  [...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.id===id));
  try{id==="home"?tg.BackButton.hide():tg.BackButton.show()}catch(e){}
  if(id==="home"&&window.booted)drawPlus();
+ if(id==="graph"&&window.booted)requestAnimationFrame(plot);
  if(id==="chat"&&window.plusReady)aiBar();
  scrollTo(0,0)}
 function draw(){
@@ -4270,27 +4277,6 @@ function formulas(){
   const c=el("div",{className:"card"},math(tex));if(ex)c.append(el("button",{textContent:t("tryIt"),onclick:()=>load(ex)}));
   const head=cat!==last?[el("h2",{textContent:cn(cat)})]:[];last=cat;return[...head,c]}))}
 
-/* graph */
-let range=10,graphData;
-async function plot(){
- if(!ready||pending)return;const text=$("gfn").value.trim();if(!text)return;
- $("ginfo").textContent=t("working");
- const r=await ask(JSON.stringify({text,a:-range,b:range}),"graph_json");
- if(!r.ok){$("ginfo").textContent=t(r.error);return}
- graphData=r;paint();
- $("ginfo").textContent=`${t("zeros")}: ${r.zeros.join(", ")||t("none")} · ${t("y0")}: ${r.y0===null?"—":+r.y0.toFixed(4)}`}
-function paint(){
- const c=$("canvas"),w=c.width=c.clientWidth*2,h=c.height=c.clientWidth*2,g=c.getContext("2d"),css=getComputedStyle(document.documentElement);
- const px=x=>(x+range)/(2*range)*w,py=y=>h/2-y/(2*range)*h,step=range<=5?1:range<=12?2:range<=50?10:50;
- g.clearRect(0,0,w,h);g.lineWidth=1;g.font="20px system-ui";g.fillStyle=css.getPropertyValue("--mute");
- for(let v=-Math.floor(range/step)*step;v<=range;v+=step){g.strokeStyle=css.getPropertyValue("--line");g.beginPath();g.moveTo(px(v),0);g.lineTo(px(v),h);g.moveTo(0,py(v));g.lineTo(w,py(v));g.stroke();if(v){g.fillText(v,px(v)+3,h/2+22);g.fillText(v,w/2+5,py(v)-4)}}
- g.strokeStyle=css.getPropertyValue("--mute");g.lineWidth=2;g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
- g.strokeStyle=css.getPropertyValue("--cyan");g.lineWidth=4;g.beginPath();let on=false,prev;
- graphData.points.forEach((y,i)=>{const x=-range+i*range/200;
-  if(y===null||(on&&Math.abs(y-prev)>range*3)){on=false;if(y===null)return}
-  on?g.lineTo(px(x),py(y)):g.moveTo(px(x),py(y));on=true;prev=y});g.stroke();
- g.fillStyle=css.getPropertyValue("--warn");for(const z of graphData.zeros){g.beginPath();g.arc(px(z),h/2,8,0,7);g.fill()}}
-
 /* mistake detector */
 async function checkWork(){
  if(!ready||pending)return;const text=$("work").value.trim();if(!text)return;
@@ -4357,12 +4343,11 @@ async function hinted(){
  next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
 
 function drawExtra(){
- $("toolGrid").replaceChildren(...[["graph","📈"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,icon])=>el("button",{onclick:()=>go(id)},el("b",{textContent:icon}),t(id))));
- $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady)drawPlus()}
+ $("toolGrid").replaceChildren(...[["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,icon])=>el("button",{onclick:()=>go(id)},el("b",{textContent:icon}),t(id))));
+ $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady){drawPlus();drawGames()}}
 function setupExtra(){
- $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;$("plot").onclick=plot;
- $("zin").onclick=()=>{range=Math.max(2,range/2);plot()};$("zout").onclick=()=>{range=Math.min(160,range*2);plot()};
- $("checkWork").onclick=checkWork;$("examStart").onclick=startExam;drawExtra();setupPlus();window.plusReady=true}
+ $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;
+ $("checkWork").onclick=checkWork;$("examStart").onclick=startExam;drawExtra();setupPlus();window.plusReady=true;setupGames()}
 
 /* ---------- name, assistant, motivation, daily goal, confetti, design ---------- */
 const P2={
@@ -4472,6 +4457,136 @@ function setupPlus(){
  $("moreQuote").onclick=()=>{quoteShift++;drawPlus();buzz("tap")};
  save();aiBar();drawPlus();
  if(params.get("tab")==="chat")go("chat")}
+
+/* ---------- graph (pure JS, works without the solver), speed game, geometry ---------- */
+const P3={
+uz:{graphHelp:"Barmoq bilan suring, ikki barmoq bilan kattalashtiring. Nuqtani ko'rish uchun bosing.",reset:"Markazga",badFn:"Yozuvni tekshiring",speed:"Tez hisob",geo:"Geometriya",speedInfo:"60 soniyada imkon qadar ko'p misol yeching.",score:"Ball",best:"Rekord",again:"Yana o'ynash",area:"Yuzi",perim:"Perimetri",vol:"Hajmi",surf:"Sirt yuzi",hyp:"Gipotenuza",circ:"Aylana uzunligi",positive:"Barcha qiymatlarni musbat son bilan yozing.",noTri:"Bunday tomonli uchburchak yo'q.",shapes:["To'g'ri to'rtburchak","Uchburchak (3 tomon)","To'g'ri burchakli uchburchak","Doira","Trapetsiya (asoslar, balandlik)","Silindr","Konus","Shar"]},
+ru:{graphHelp:"Двигайте пальцем, масштаб двумя пальцами. Нажмите, чтобы увидеть точку.",reset:"В центр",badFn:"Проверьте запись",speed:"Быстрый счёт",geo:"Геометрия",speedInfo:"Решите как можно больше за 60 секунд.",score:"Очки",best:"Рекорд",again:"Ещё раз",area:"Площадь",perim:"Периметр",vol:"Объём",surf:"Площадь поверхности",hyp:"Гипотенуза",circ:"Длина окружности",positive:"Введите положительные числа.",noTri:"Такого треугольника не существует.",shapes:["Прямоугольник","Треугольник (3 стороны)","Прямоугольный треугольник","Круг","Трапеция (основания, высота)","Цилиндр","Конус","Шар"]},
+en:{graphHelp:"Drag to move, pinch to zoom. Tap to read a point.",reset:"Centre",badFn:"Check what you typed",speed:"Speed maths",geo:"Geometry",speedInfo:"Solve as many as you can in 60 seconds.",score:"Score",best:"Best",again:"Play again",area:"Area",perim:"Perimeter",vol:"Volume",surf:"Surface area",hyp:"Hypotenuse",circ:"Circumference",positive:"Enter positive numbers.",noTri:"No triangle has these sides.",shapes:["Rectangle","Triangle (3 sides)","Right triangle","Circle","Trapezium (bases, height)","Cylinder","Cone","Sphere"]}};
+for(const l in P3)Object.assign(T[l],P3[l]);
+
+/* "2x^2-3" -> function of x. Own parser: nothing is ever eval'ed. */
+function compile(source){
+ let s=source.toLowerCase().replace(/\s+/g,"").replace(/^(y|f\(x\))=/,"").replace(/²/g,"^2").replace(/³/g,"^3").replace(/[−–]/g,"-").replace(/[×·]/g,"*").replace(/÷/g,"/").replace(/,/g,".").replace(/π/g,"pi").replace(/√/g,"sqrt").replace(/х/g,"x");
+ if(!s||s.length>100)throw 1;
+ const F={arcsin:Math.asin,arccos:Math.acos,arctan:Math.atan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,sin:Math.sin,cos:Math.cos,tan:Math.tan,tg:Math.tan,ctg:v=>1/Math.tan(v),cot:v=>1/Math.tan(v),abs:Math.abs,ln:Math.log,lg:Math.log10};
+ const names=Object.keys(F).sort((a,b)=>b.length-a.length);
+ let i=0;
+ const eat=w=>s.startsWith(w,i)&&(i+=w.length,true);
+ const sum=()=>{let a=product();for(;;){if(eat("+")){const l=a,r=product();a=x=>l(x)+r(x)}else if(eat("-")){const l=a,r=product();a=x=>l(x)-r(x)}else return a}};
+ const startsValue=()=>i<s.length&&!"+-*/^)".includes(s[i])&&!(s[i]==="|"&&bars);
+ let bars=0;
+ const product=()=>{let a=unary();for(;;){const l=a;
+  if(eat("*")){const r=unary();a=x=>l(x)*r(x)}else if(eat("/")){const r=unary();a=x=>l(x)/r(x)}
+  else if(startsValue()){const r=unary();a=x=>l(x)*r(x)}else return a}};
+ const unary=()=>{if(eat("-")){const a=unary();return x=>-a(x)}if(eat("+"))return unary();
+  const base=value();if(eat("^")){const p=unary();return x=>Math.pow(base(x),p(x))}return base};
+ const number=()=>{const m=/^\d+(\.\d+)?/.exec(s.slice(i));if(!m)return null;i+=m[0].length;const v=+m[0];return()=>v};
+ const value=()=>{const n=number();if(n)return n;
+  if(eat("(")){const save=bars;bars=0;const a=sum();bars=save;if(!eat(")")&&i<s.length)throw 1;return a}
+  if(eat("|")){bars++;const a=sum();bars--;if(!eat("|"))throw 1;return x=>Math.abs(a(x))}
+  if(eat("log")){let base=()=>10;if(eat("_")||/\d/.test(s[i])){base=eat("(")?(()=>{const b=sum();if(!eat(")"))throw 1;return b})():number();if(!base)throw 1}
+   const a=unary();return x=>Math.log(a(x))/Math.log(base(x))}
+  for(const name of names)if(eat(name)){const power=eat("^")?value():null,a=unary(),f=F[name];return power?x=>Math.pow(f(a(x)),power(x)):x=>f(a(x))}
+  if(eat("pi"))return()=>Math.PI;if(eat("x"))return x=>x;if(eat("e"))return()=>Math.E;
+  throw 1};
+ const result=sum();if(i<s.length)throw 1;return result}
+
+/* graph */
+const COLORS=["#35d0ff","#f472b6","#fbbf24"];
+let view={x:0,y:0,span:10},fns=[],mark=null;
+function readFns(){fns=[];const bad=[];
+ [1,2,3].forEach((n,i)=>{const text=$("g"+n).value.trim();if(!text)return;try{fns.push({f:compile(text),text,color:COLORS[i]})}catch(e){bad.push(`${t("badFn")}: ${text}`)}});
+ return bad}
+function plot(){const bad=readFns();mark=null;paint();
+ const lines=bad.map(b=>el("div",{className:"err",textContent:b}));
+ for(const fn of fns){const zeros=[];const a=view.x-view.span,step=view.span/300;let prev=fn.f(a);
+  for(let k=1;k<=600&&zeros.length<8;k++){const x=a+k*step,y=fn.f(x);
+   if(isFinite(prev)&&isFinite(y)&&(prev===0||prev*y<0)){let lo=x-step,hi=x;for(let n=0;n<40;n++){const m=(lo+hi)/2;(fn.f(lo)*fn.f(m)<=0)?hi=m:lo=m}
+    if(Math.abs(fn.f(lo))<1e-6){const z=+lo.toFixed(3)+0;if(zeros[zeros.length-1]!==z)zeros.push(z)}}
+   prev=y}
+  const y0=fn.f(0);
+  lines.push(el("div",{style:`color:${fn.color}`,textContent:`${fn.text}: ${t("zeros")} ${zeros.join("; ")||t("none")} · ${t("y0")} ${isFinite(y0)?+y0.toFixed(4):"—"}`}))}
+ $("ginfo").replaceChildren(...lines)}
+function geometryOf(){const c=$("canvas"),ratio=window.devicePixelRatio||2,w=c.clientWidth||320;return{c,ratio,w}}
+function paint(){
+ const{c,ratio,w}=geometryOf();c.style.height=w+"px";c.width=c.height=Math.round(w*ratio);
+ const g=c.getContext("2d"),css=getComputedStyle(document.documentElement),k=w/(2*view.span);
+ g.setTransform(ratio,0,0,ratio,0,0);g.font="11px system-ui";
+ const px=x=>w/2+(x-view.x)*k,py=y=>w/2-(y-view.y)*k;
+ const raw=view.span/4,mag=10**Math.floor(Math.log10(raw)),step=mag*(raw/mag>=5?5:raw/mag>=2?2:1);
+ const line=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+ g.lineWidth=1;g.strokeStyle=css.getPropertyValue("--line");g.fillStyle=css.getPropertyValue("--mute");
+ for(let n=Math.ceil((view.x-view.span)/step);n*step<=view.x+view.span;n++){const v=+(n*step).toPrecision(6);line(px(v),0,px(v),w);if(v)g.fillText(v,px(v)+2,Math.min(Math.max(py(0)+12,12),w-4))}
+ for(let n=Math.ceil((view.y-view.span)/step);n*step<=view.y+view.span;n++){const v=+(n*step).toPrecision(6);line(0,py(v),w,py(v));if(v)g.fillText(v,Math.min(Math.max(px(0)+3,3),w-30),py(v)-3)}
+ g.strokeStyle=css.getPropertyValue("--mute");g.lineWidth=1.5;line(px(0),0,px(0),w);line(0,py(0),w,py(0));
+ for(const fn of fns){g.strokeStyle=fn.color;g.lineWidth=2.5;g.beginPath();let on=false,last=0;
+  for(let i=0;i<=w*2;i++){const x=view.x-view.span+i/(2*k),y=fn.f(x),sy=py(y);
+   if(!isFinite(y)||sy<-w*3||sy>w*4||(on&&Math.abs(sy-last)>w)){on=false;continue}
+   on?g.lineTo(px(x),sy):g.moveTo(px(x),sy);on=true;last=sy}
+  g.stroke()}
+ if(mark!==null){g.fillStyle=css.getPropertyValue("--text");line(px(mark),0,px(mark),w);
+  fns.forEach((fn,n)=>{const y=fn.f(mark);if(!isFinite(y))return;g.fillStyle=fn.color;g.beginPath();g.arc(px(mark),py(y),5,0,7);g.fill();
+   g.fillText(`(${mark.toFixed(2)}; ${y.toFixed(2)})`,Math.min(px(mark)+8,w-90),Math.min(Math.max(py(y)-8,12+n*14),w-6))})}}
+function touchGraph(){
+ const c=$("canvas"),points=new Map();let moved=0,pinch=0;
+ const zoom=f=>{view.span=Math.min(1000,Math.max(.5,view.span*f));paint()};
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);moved=points.size>1?99:0;pinch=0};
+ c.onpointermove=e=>{const old=points.get(e.pointerId);if(!old)return;points.set(e.pointerId,[e.clientX,e.clientY]);
+  if(points.size===2){const[a,b]=[...points.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch&&d)zoom(pinch/d);pinch=d;return}
+  const dx=e.clientX-old[0],dy=e.clientY-old[1],k=c.clientWidth/(2*view.span);moved+=Math.abs(dx)+Math.abs(dy);view.x-=dx/k;view.y+=dy/k;paint()};
+ c.onpointerup=e=>{if(!points.delete(e.pointerId))return;pinch=0;if(points.size)return;
+  if(moved<8){const r=c.getBoundingClientRect();mark=view.x-view.span+(e.clientX-r.left)/r.width*2*view.span;paint()}else{const keep=mark;plot();mark=keep;paint()}};
+ c.onpointercancel=e=>{points.delete(e.pointerId);pinch=0};
+ $("zin").onclick=()=>{zoom(.6);plot()};$("zout").onclick=()=>{zoom(1.7);plot()};
+ $("gcenter").onclick=()=>{view={x:0,y:0,span:10};plot()}}
+
+/* speed game */
+let run,runClock;
+function speedTask(){const level=1+Math.floor(run.score/7),op=["+","−","×","÷"][rnd(0,Math.min(3,level))];let a,b,v;
+ if(op==="+"){a=rnd(3,20*level);b=rnd(3,20*level);v=a+b}else if(op==="−"){a=rnd(5,25*level);b=rnd(1,a);v=a-b}
+ else if(op==="×"){a=rnd(2,6+level);b=rnd(2,9+level);v=a*b}else{b=rnd(2,6+level);v=rnd(2,9+level);a=b*v}
+ run.task={text:`${a} ${op} ${b}`,v};run.typed="";showSpeed()}
+function showSpeed(){$("sq").textContent=run.task.text;$("sa").textContent=run.typed||"?";$("ss").textContent=`${t("score")}: ${run.score} · ⏱ ${Math.max(0,Math.ceil((run.end-Date.now())/1000))}`}
+function press(key){if(!run)return;
+ if(key==="⌫")run.typed=run.typed.slice(0,-1);else if(run.typed.length<4)run.typed+=key;
+ if(run.typed&&+run.typed===run.task.v){run.score++;buzz("tap");speedTask()}else showSpeed()}
+function startSpeed(){
+ run={score:0,end:Date.now()+6e4};
+ $("speedBox").replaceChildren(el("div",{className:"card",style:"text-align:center"},el("small",{id:"ss"}),el("div",{id:"sq",style:"font-size:36px;font-weight:700"}),el("div",{id:"sa",style:"font-size:30px;color:var(--cyan)"})),
+  el("div",{className:"pad"},...["1","2","3","4","5","6","7","8","9","⌫","0"].map(k=>el("button",{textContent:k,onclick:()=>press(k)}))));
+ speedTask();clearInterval(runClock);runClock=setInterval(()=>{if(Date.now()>=run.end)endSpeed();else showSpeed()},250)}
+function endSpeed(){clearInterval(runClock);const score=run.score;run=null;
+ const record=score>(store.bestSpeed||0);if(record)store.bestSpeed=score;if(score>=5)activity();save();speedIdle(score);if(record&&score)confetti()}
+function speedIdle(score){$("speedBox").replaceChildren(el("div",{className:"card",style:"text-align:center"},
+ ...(score===undefined?[el("p",{textContent:t("speedInfo")})]:[el("h1",{textContent:`${t("score")}: ${score}`})]),el("p",{textContent:`🏆 ${t("best")}: ${store.bestSpeed||0}`}),
+ el("button",{className:"primary",textContent:t(score===undefined?"begin":"again"),onclick:startSpeed})))}
+
+/* geometry: [inputs, is it possible, results] */
+const PI=Math.PI;
+const SHAPES=[
+[["a","b"],null,(a,b)=>[["area","S=ab",a*b],["perim","P=2(a+b)",2*(a+b)]]],
+[["a","b","c"],(a,b,c)=>a+b>c&&a+c>b&&b+c>a,(a,b,c)=>{const p=(a+b+c)/2;return[["area","S=\\sqrt{p(p-a)(p-b)(p-c)}",Math.sqrt(p*(p-a)*(p-b)*(p-c))],["perim","P=a+b+c",a+b+c]]}],
+[["a","b"],null,(a,b)=>[["hyp","c=\\sqrt{a^2+b^2}",Math.hypot(a,b)],["area","S=\\frac{ab}{2}",a*b/2],["perim","P=a+b+c",a+b+Math.hypot(a,b)]]],
+[["r"],null,r=>[["area","S=\\pi r^2",PI*r*r],["circ","C=2\\pi r",2*PI*r]]],
+[["a","b","h"],null,(a,b,h)=>[["area","S=\\frac{a+b}{2}h",(a+b)/2*h]]],
+[["r","h"],null,(r,h)=>[["vol","V=\\pi r^2h",PI*r*r*h],["surf","S=2\\pi r(r+h)",2*PI*r*(r+h)]]],
+[["r","h"],null,(r,h)=>[["vol","V=\\frac13\\pi r^2h",PI*r*r*h/3],["surf","S=\\pi r(r+\\sqrt{r^2+h^2})",PI*r*(r+Math.hypot(r,h))]]],
+[["r"],null,r=>[["vol","V=\\frac43\\pi r^3",4/3*PI*r**3],["surf","S=4\\pi r^2",4*PI*r*r]]]];
+function geoForm(){const[names]=SHAPES[+$("shape").value];
+ $("geoIn").replaceChildren(...names.map(n=>el("input",{className:"field",placeholder:n,inputMode:"decimal",oninput:geoRun})));$("geoOut").replaceChildren()}
+function geoRun(){const[names,possible,results]=SHAPES[+$("shape").value],inputs=[...$("geoIn").children];
+ if(inputs.some(i=>!i.value.trim())){$("geoOut").replaceChildren();return}
+ const v=inputs.map(i=>Number(i.value.replace(",",".")));
+ const fail=v.some(n=>!(n>0&&n<1e9))?"positive":possible&&!possible(...v)?"noTri":"";
+ $("geoOut").replaceChildren(...(fail?[el("p",{className:"err",textContent:t(fail)})]:results(...v).map(([k,formula,value])=>el("div",{className:"card"},el("small",{textContent:t(k)}),math(`${formula}\\approx ${+value.toFixed(4)}`)))))}
+
+function drawGames(){
+ const chosen=$("shape").value||"0";$("shape").replaceChildren(...T[lang].shapes.map((s,i)=>el("option",{value:i,textContent:s})));$("shape").value=chosen;geoForm();
+ if(!run)speedIdle()}
+function setupGames(){$("plot").onclick=plot;$("shape").onchange=geoForm;touchGraph();drawGames();
+ for(const n of[1,2,3])$("g"+n).addEventListener("keydown",e=>{if(e.key==="Enter")plot()});
+ addEventListener("keydown",e=>{if(run&&$("speed").classList.contains("show")){if(/^\d$/.test(e.key))press(e.key);if(e.key==="Backspace")press("⌫")}})}
 
 addEventListener("DOMContentLoaded",async()=>{
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
