@@ -3324,6 +3324,19 @@ nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));border:1
 nav button[data-id=chat] b{width:46px;height:46px;margin:-22px auto 0;border-radius:50%;background:linear-gradient(135deg,var(--violet),var(--cyan));display:grid;place-items:center;font-size:24px;box-shadow:0 0 18px rgba(124,92,255,.7)}
 #chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0}#chips button{white-space:nowrap;font-size:13px;border-radius:20px}
 .chatline{bottom:86px}
+/* calm home */
+#home .card{margin-bottom:14px}
+.hero{animation:flow 12s ease infinite;text-align:center;padding:26px 18px}
+.hero h1,.hero p{max-width:none}.hero h1{font-size:24px}
+.hero .primary{background:#fff;color:#3b22b0}
+.hero #photo{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+#toolGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;margin-bottom:8px}
+#toolGrid button{border:0;background:none;padding:0;font-size:11.5px;line-height:1.25;color:var(--mute);min-width:0;overflow-wrap:anywhere}
+#toolGrid b{width:56px;height:56px;margin:0 auto 6px;border-radius:19px;display:grid;place-items:center;font-size:25px;background:linear-gradient(145deg,color-mix(in srgb,var(--violet) 30%,var(--card)),var(--card));border:1px solid var(--line);box-shadow:0 8px 18px rgba(0,0,0,.22)}
+#quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+#quick button{white-space:nowrap;font-size:13px;border-radius:20px;padding:6px 12px}#quick b{color:var(--cyan);margin-right:5px}
+progress{appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:linear-gradient(90deg,var(--violet),var(--cyan))}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.hero,section.show{animation:none}}
 </style>
@@ -3338,11 +3351,10 @@ nav button[data-id=chat] b{width:46px;height:46px;margin:-22px auto 0;border-rad
  <h1 id="hello" style="margin-bottom:12px"></h1>
  <div class="card" id="nameCard" hidden><input class="field" id="nameIn" maxlength="30" autocomplete="off"><button class="primary" id="saveNameBtn" data-t="saveName"></button></div>
  <button id="aiOpen"><img class="mascot" alt=""><span><b id="aiTitle"></b><small data-t="bar"></small></span></button>
- <div class="card hero"><img class="mascot" alt=""><h1 data-t="hero"></h1><p data-t="heroSub"></p>
+ <div class="card hero"><h1 data-t="hero"></h1><p data-t="heroSub"></p>
   <div class="row"><button class="primary" id="start" data-t="start"></button><button id="photo" data-t="photo"></button></div></div>
- <div class="grid" id="quick"></div>
- <h2 data-t="goal"></h2><div class="card goal"><div id="ring"></div><b id="goalText"></b></div>
- <h2 data-t="tools"></h2><div class="grid" id="toolGrid"></div>
+ <div class="card goal"><div id="ring"></div><div><small data-t="goal"></small><b id="goalText" style="display:block"></b></div></div>
+ <h2 data-t="tools"></h2><div id="toolGrid"></div>
  <h2 data-t="daily"></h2>
  <div class="card"><div class="scroll" id="dailyMath"></div><button class="primary" id="dailySolve" data-t="try"></button></div>
  <h2 data-t="progress"></h2>
@@ -3352,6 +3364,7 @@ nav button[data-id=chat] b{width:46px;height:46px;margin:-22px auto 0;border-rad
 <section id="chat"><div id="aiSetup"></div><div id="msgs"></div><div id="chips"></div><div class="chatline"><input class="field" id="say" autocomplete="off"><button class="primary" id="sendBtn" aria-label="Send">➤</button></div></section>
 
 <section id="solve">
+ <div id="quick"></div>
  <math-field id="mf" math-virtual-keyboard-policy="manual"></math-field>
  <div class="row" id="tools" style="margin-top:8px"></div>
  <div class="tabs" id="tabs"></div>
