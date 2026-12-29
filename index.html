@@ -3283,6 +3283,10 @@ nav button{flex:1;border:0;background:none;font-size:12px;color:var(--mute);padd
 nav .on{color:var(--cyan)}
 section{display:none}section.show{display:block}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
+.was{opacity:.45}.morph{animation:in .35s ease;font-size:19px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chips button{font-size:13px;padding:6px 10px}
+.matrix{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.matrix .field{text-align:center}
+.node{cursor:pointer}button:disabled{opacity:.4}
 /* design */
 body{background:radial-gradient(600px 320px at 100% -5%,rgba(124,92,255,.28),transparent),radial-gradient(500px 300px at -10% 35%,rgba(53,208,255,.14),transparent),var(--bg);background-attachment:fixed}
 .card,.grid button{background:color-mix(in srgb,var(--card) 82%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.16)}
@@ -3408,6 +3412,8 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
  <button class="primary" id="checkWork" data-t="checkBtn" style="width:100%"></button><div id="wout" style="margin-top:12px"></div></section>
 <section id="exam"><h2 data-t="exam"></h2><div id="examBox"><div class="card"><p data-t="examInfo"></p><button class="primary" id="examStart" data-t="begin"></button></div></div></section>
 <section id="duel"><h2 data-t="duel"></h2><div id="duelBox"></div></section>
+<section id="lab"><h2 data-t="lab"></h2><div class="tabs" id="labTabs"></div><div id="labBox"></div></section>
+<section id="map"><h2 data-t="kmap"></h2><input class="field" id="msearch" autocomplete="off"><div id="mapBox"></div><div id="minfo"></div></section>
 <section id="formulas"><h2 data-t="formulas"></h2><input class="field" id="fsearch" autocomplete="off"><div id="flist"></div></section>
 <section id="notebook"><h2 data-t="notebook"></h2><div id="mlist"></div></section>
 
@@ -4178,6 +4184,7 @@ function card(r){
  box.append(el("span",{className:"badge "+v[0],textContent:t(v[1])}));
  box.append(el("h2",{textContent:t("steps")}));
  r.steps.forEach((s,i)=>box.append(el("details",{open:true},el("summary",{textContent:`${i+1}. ${t(s.key==="solve"||s.key==="check"?s.key+"_":s.key)}`}),math(s.tex))));
+ if(r.steps.length>1)box.append(timeMachine(r));
  return box}
 
 async function solve(){
@@ -4238,6 +4245,8 @@ function go(id){
  if(id==="home"&&window.booted)drawPlus();
  if(id==="road"&&window.plusReady)drawRoad();
  if(id==="duel"&&window.plusReady)drawDuel();
+ if(id==="lab"&&window.plusReady)drawLab();else if(window.plusReady)run7++;
+ if(id==="map"&&window.plusReady)drawMap();
  if(id==="graph"&&window.booted)requestAnimationFrame(plot);
  if(id==="chat"&&window.plusReady)aiBar();
  scrollTo(0,0)}
@@ -4377,7 +4386,7 @@ async function hinted(){
  next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
 
 function drawExtra(){
- $("toolGrid").replaceChildren(...[["duel","⚔️"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
+ $("toolGrid").replaceChildren(...[["duel","⚔️"],["lab","🧪"],["map","🧠"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
  $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady){drawPlus();drawGames()}}
 function setupExtra(){
  $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;
@@ -4762,7 +4771,189 @@ function drawDuel(seed){
   el("button",{className:"primary",textContent:t("dStart"),onclick:()=>rival?startDuel(rival.seed,rival.level):startDuel(1+Math.floor(Math.random()*9999999),+level.value)})));
 }
 
+/* ---------- time machine, knowledge map, laboratories ---------- */
+const P7={uz:{lab:"Laboratoriya",kmap:"Bilim xaritasi",map:"Xarita",tm:"⏳ Vaqt mashinasi",tmPrev:"◀ Orqaga",tmNext:"Oldinga ▶",tmWas:"Oldin",find:"Mavzu qidirish…",pickNode:"Mavzuni bosing: undan oldin nimani bilish kerakligini ko'rasiz.",needs:"O'rganish tartibi",noNeeds:"Boshlang'ich mavzu.",opens:"Keyin ochiladi",train:"Mashq qilish",fractal:"Fraktal",chaos:"Xaos",matrix:"Matritsa",prob:"Ehtimol",primes:"Tub sonlar",
+fInfo:"Har nuqta uchun z = z² + c takrorlanadi. Rang: nuqta qancha tez uzoqlashgani. Bosib yaqinlashtiring.",iter:"Takrorlash",reset:"Boshiga",
+cInfo:"x → r·x·(1−x). Ikki boshlang'ich qiymat atigi 0,000001 ga farq qiladi. r ni oshirib, ular qanday ajralishini ko'ring.",lInfo:"Lorenz tizimi (x–z ko'rinishi): deyarli bir xil ikki nuqta yo'llari vaqt o'tib ajraladi.",
+mInfo:"Matritsa tekislikni qanday o'zgartiradi. Sariq chiziqlar: xos vektorlar.",rot:"Burish 30°",scale:"Cho'zish",flip:"Akslantirish",shear:"Siljitish",noEig:"Haqiqiy xos vektor yo'q.",allEig:"Har bir vektor xos vektor.",
+pInfo:"Ikki zar yig'indisi. Ustun: tajriba, chiziqcha: nazariy ehtimol. Sinov ko'paysa, ular yaqinlashadi.",roll:"Tashlash",trials:"Sinovlar",
+uInfo:"Ulam spirali: sonlar spiral bo'ylab yoziladi, tub sonlar yoritiladi. Diagonallar ko'rinishi kuzatuv, isbotlangan teorema emas.",count:"{n} gacha tub sonlar: {p}. Taxmin n/ln n ≈ {a}"},
+ru:{lab:"Лаборатория",kmap:"Карта знаний",map:"Карта",tm:"⏳ Машина времени",tmPrev:"◀ Назад",tmNext:"Вперёд ▶",tmWas:"Было",find:"Поиск темы…",pickNode:"Нажмите тему, чтобы увидеть, что нужно знать до неё.",needs:"Порядок изучения",noNeeds:"Начальная тема.",opens:"Открывает",train:"Тренироваться",fractal:"Фрактал",chaos:"Хаос",matrix:"Матрица",prob:"Вероятность",primes:"Простые",
+fInfo:"Для каждой точки повторяется z = z² + c. Цвет: как быстро точка убегает. Нажмите, чтобы приблизить.",iter:"Итерации",reset:"Сначала",
+cInfo:"x → r·x·(1−x). Два начальных значения отличаются на 0,000001. Увеличивайте r и смотрите, как они расходятся.",lInfo:"Система Лоренца (вид x–z): пути двух почти равных точек со временем расходятся.",
+mInfo:"Как матрица меняет плоскость. Жёлтые линии: собственные векторы.",rot:"Поворот 30°",scale:"Растяжение",flip:"Отражение",shear:"Сдвиг",noEig:"Действительных собственных векторов нет.",allEig:"Любой вектор собственный.",
+pInfo:"Сумма двух кубиков. Столбец: опыт, черта: теория. Чем больше бросков, тем они ближе.",roll:"Бросить",trials:"Бросков",
+uInfo:"Спираль Улама: числа идут по спирали, простые подсвечены. Диагонали это наблюдение, а не доказанная теорема.",count:"Простых до {n}: {p}. Оценка n/ln n ≈ {a}"},
+en:{lab:"Laboratory",kmap:"Knowledge map",map:"Map",tm:"⏳ Time machine",tmPrev:"◀ Back",tmNext:"Next ▶",tmWas:"Before",find:"Search topics…",pickNode:"Tap a topic to see what you need to know first.",needs:"Learning path",noNeeds:"A starting topic.",opens:"Leads to",train:"Practise",fractal:"Fractal",chaos:"Chaos",matrix:"Matrix",prob:"Probability",primes:"Primes",
+fInfo:"z = z² + c is repeated for every point. Colour shows how fast it escapes. Tap to zoom.",iter:"Iterations",reset:"Reset",
+cInfo:"x → r·x·(1−x). The two starting values differ by 0.000001. Raise r and watch them separate.",lInfo:"Lorenz system (x–z view): the paths of two almost equal points drift apart.",
+mInfo:"How a matrix changes the plane. Yellow lines: eigenvectors.",rot:"Rotate 30°",scale:"Scale",flip:"Reflect",shear:"Shear",noEig:"No real eigenvectors.",allEig:"Every vector is an eigenvector.",
+pInfo:"Sum of two dice. Bar: experiment, tick: theory. More trials bring them closer.",roll:"Roll",trials:"Trials",
+uInfo:"Ulam spiral: numbers go round in a spiral, primes are lit. The diagonals are an observation, not a proven theorem.",count:"Primes up to {n}: {p}. Estimate n/ln n ≈ {a}"}};
+for(const l in P7)Object.assign(T[l],P7[l]);
+const li7=()=>["uz","ru","en"].indexOf(lang);
+
+/* time machine: walk through the solver's own steps */
+const WHY={given:["Berilgan ifoda.","Исходное выражение.","The starting expression."],
+domain:["Ifoda ma'noga ega bo'ladigan qiymatlarni aniqlaymiz.","Находим значения, при которых выражение имеет смысл.","Find the values for which the expression is defined."],
+move:["Ikkala tomondan bir xil ifodani ayirsak, tenglik saqlanadi.","Если вычесть одно и то же из обеих частей, равенство сохраняется.","Subtracting the same thing from both sides keeps them equal."],
+divide:["Ikkala tomonni noldan farqli bir xil songa bo'lish mumkin.","Обе части можно разделить на одно и то же ненулевое число.","Both sides may be divided by the same non-zero number."],
+standard:["Formula ishlatish uchun standart ko'rinishga keltiramiz.","Приводим к стандартному виду, чтобы применить формулу.","Rewrite in standard form so a formula applies."],
+discriminant:["Diskriminant ildizlar sonini ko'rsatadi.","Дискриминант показывает число корней.","The discriminant tells how many roots there are."],
+roots:["Kvadrat tenglama ildizlari formulasi.","Формула корней квадратного уравнения.","The quadratic formula."],
+reject:["Bu qiymat aniqlanish sohasiga yoki dastlabki tenglamaga mos emas.","Значение не подходит по области определения или исходному уравнению.","This value fails the domain or the original equation."],
+check:["Topilgan javobni dastlabki ifodaga qo'yib tekshiramiz.","Подставляем ответ в исходное выражение.","Substitute the answer back into the original."],
+bydef:["log_a b = c degani a^c = b.","log_a b = c означает a^c = b.","log_a b = c means a^c = b."],
+square:["Kvadratga ko'tarish ortiqcha ildiz qo'shishi mumkin, shuning uchun tekshiriladi.","Возведение в квадрат может добавить лишний корень, поэтому нужна проверка.","Squaring can add false roots, so we must check."],
+factor:["Ko'paytma nolga teng bo'lsa, ko'paytuvchilardan biri nol.","Произведение равно нулю, если один из множителей ноль.","A product is zero when one of its factors is zero."]};
+function timeMachine(r){
+ const box=el("div",{}),open=el("button",{textContent:t("tm"),style:"width:100%;margin-top:8px",onclick:()=>{open.hidden=true;show(0)}});
+ const show=i=>{const s=r.steps[i],why=WHY[s.key]||(s.key==="solve"?null:undefined);
+  box.replaceChildren(el("b",{textContent:`${i+1}/${r.steps.length} · ${t(s.key==="solve"||s.key==="check"?s.key+"_":s.key)}`}),
+   el("progress",{max:r.steps.length,value:i+1}),
+   ...(i?[el("small",{textContent:t("tmWas")}),el("div",{className:"scroll was"},math(r.steps[i-1].tex))]:[]),
+   el("div",{className:"scroll morph"},math(s.tex)),...(why?[el("p",{className:"mute",textContent:why[li7()]})]:[]),
+   el("div",{className:"row"},el("button",{textContent:t("tmPrev"),disabled:!i,onclick:()=>show(i-1)}),el("button",{className:"primary",textContent:t("tmNext"),disabled:i===r.steps.length-1,onclick:()=>{buzz("tap");show(i+1)}})))};
+ return el("div",{},open,box)}
+
+/* knowledge map: [id, names, needs, formula, practice topic] */
+const NODES=[
+["num",["Arifmetika","Арифметика","Arithmetic"],[],"a+b=b+a"],
+["frac",["Kasrlar","Дроби","Fractions"],["num"],"\\frac ab+\\frac cb=\\frac{a+c}{b}","frac"],
+["pow",["Daraja","Степени","Powers"],["num"],"a^m a^n=a^{m+n}"],
+["expr",["Algebra","Алгебра","Algebra"],["num"],"a(b+c)=ab+ac"],
+["geo",["Geometriya","Геометрия","Geometry"],["num"],"a^2+b^2=c^2"],
+["pct",["Foiz","Проценты","Percent"],["frac"],"p\\%\\cdot N=\\frac{pN}{100}","percent"],
+["root",["Ildiz","Корни","Roots"],["pow"],"\\sqrt{a^2}=|a|","root"],
+["log",["Logarifm","Логарифмы","Logarithms"],["pow"],"\\log_a b=c\\iff a^c=b","log"],
+["lin",["Chiziqli tengl.","Линейные ур.","Linear eq."],["expr"],"ax+b=0","linear"],
+["quad",["Kvadrat tengl.","Квадратные ур.","Quadratics"],["lin","root"],"ax^2+bx+c=0","quad"],
+["func",["Funksiya","Функции","Functions"],["lin"],"y=f(x)"],
+["prog",["Progressiya","Прогрессии","Sequences"],["func"],"a_n=a_1+(n-1)d","prog"],
+["trig",["Trigonometriya","Тригонометрия","Trigonometry"],["geo","func"],"\\sin^2x+\\cos^2x=1"],
+["lim",["Limit","Пределы","Limits"],["func"],"\\lim_{x\\to0}\\frac{\\sin x}{x}=1"],
+["cont",["Uzluksizlik","Непрерывность","Continuity"],["lim"],"\\lim_{x\\to a}f(x)=f(a)"],
+["der",["Hosila","Производная","Derivative"],["lim"],"f'(x)=\\lim_{h\\to0}\\frac{f(x+h)-f(x)}{h}"],
+["anti",["Boshlang'ich f.","Первообразная","Antiderivative"],["der"],"F'(x)=f(x)"],
+["int",["Aniq integral","Опред. интеграл","Definite integral"],["anti","cont"],"\\int_a^b f(x)\\,dx"],
+["ftc",["Nyuton–Leybnits","Ньютон–Лейбниц","FTC"],["int"],"\\int_a^b f(x)\\,dx=F(b)-F(a)"],
+["ode",["Diff. tenglama","Дифф. уравнения","Differential eq."],["anti"],"y'=ky\\Rightarrow y=Ce^{kx}"],
+["area",["Yuza va hajm","Площадь и объём","Area & volume"],["int","geo"],"V=\\pi\\int_a^b f^2(x)\\,dx"]];
+const byId=Object.fromEntries(NODES.map(n=>[n[0],n]));
+function pathTo(id,seen=[]){for(const need of byId[id][2])pathTo(need,seen);if(!seen.includes(id))seen.push(id);return seen}
+let picked="";
+function drawMap(){
+ const depth={};const d=id=>depth[id]??=byId[id][2].length?1+Math.max(...byId[id][2].map(d)):0;NODES.forEach(n=>d(n[0]));
+ const rows=[];for(let level=0;level<=Math.max(...Object.values(depth));level++){const all=NODES.filter(n=>depth[n[0]]===level);for(let i=0;i<all.length;i+=3)rows.push(all.slice(i,i+3))}
+ const at={};rows.forEach((row,y)=>row.forEach((n,x)=>at[n[0]]=[360*(x+.5)/row.length,26+y*66]));
+ const on=new Set(picked?pathTo(picked):[]),q=$("msearch").value.trim().toLowerCase(),ns="http://www.w3.org/2000/svg";
+ const svg=(tag,attrs,text)=>{const n=document.createElementNS(ns,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(text)n.textContent=text;return n};
+ const map=svg("svg",{viewBox:`0 0 360 ${rows.length*66}`,width:"100%"});
+ for(const n of NODES)for(const need of n[2]){const lit=on.has(n[0])&&on.has(need),[x1,y1]=at[need],[x2,y2]=at[n[0]];
+  map.append(svg("path",{d:`M${x1} ${y1+17}C${x1} ${y1+45} ${x2} ${y2-45} ${x2} ${y2-17}`,fill:"none",stroke:lit?"var(--cyan)":"var(--line)","stroke-width":lit?2.5:1.2}))}
+ for(const n of NODES){const[x,y]=at[n[0]],name=n[1][li7()],hit=q&&n[1].some(s=>s.toLowerCase().includes(q)),g=svg("g",{class:"node","data-id":n[0],opacity:q&&!hit?.3:picked&&!on.has(n[0])&&!n[2].includes(picked)?.45:1});
+  g.append(svg("rect",{x:x-56,y:y-17,width:112,height:34,rx:11,fill:n[0]===picked?"var(--violet)":"var(--card)",stroke:hit||on.has(n[0])?"var(--cyan)":"var(--line)"}),
+   svg("text",{x,y:y+4,"text-anchor":"middle","font-size":name.length>15?10:12,fill:n[0]===picked?"#fff":"var(--text)"},name));
+  g.onclick=()=>{picked=n[0];buzz("tap");drawMap();$("minfo").scrollIntoView({behavior:"smooth",block:"nearest"})};map.append(g)}
+ $("msearch").placeholder=t("find");$("mapBox").replaceChildren(map);
+ if(!picked){$("minfo").replaceChildren(el("p",{className:"mute",textContent:t("pickNode")}));return}
+ const n=byId[picked],path=pathTo(picked),next=NODES.filter(m=>m[2].includes(picked));
+ const chip=id=>el("button",{textContent:byId[id][1][li7()],onclick:()=>{picked=id;drawMap()}});
+ $("minfo").replaceChildren(el("div",{className:"card"},el("h2",{textContent:n[1][li7()]}),el("div",{className:"scroll"},math(n[3])),
+  el("small",{textContent:path.length>1?t("needs"):t("noNeeds")}),...(path.length>1?[el("div",{className:"chips"},...path.map(chip))]:[]),
+  ...(next.length?[el("small",{textContent:t("opens")}),el("div",{className:"chips"},...next.map(m=>chip(m[0])))]:[]),
+  ...(n[4]?[el("button",{className:"primary",textContent:t("train"),style:"width:100%;margin-top:8px",onclick:()=>{go("practice");$("topic").value=n[4];newTask()}})]:[])))}
+
+/* laboratories */
+let lab="fractal",run7=0;
+const stage=(w=720,h=720)=>{const c=el("canvas",{width:w,height:h});c.style.aspectRatio=`${w}/${h}`;return c};
+const note=key=>el("p",{className:"mute",textContent:t(key)});
+const slider=(min,max,step,value,oninput)=>el("input",{type:"range",min,max,step,value,style:"width:100%",oninput});
+
+const fr={julia:false,x:-.6,y:0,size:3,iter:120,cr:-.8,ci:.156};
+function fractalLab(){
+ const c=stage(420,420),g=c.getContext("2d"),label=el("small",{});
+ const paint=()=>{const my=++run7,img=g.createImageData(420,420);let row=0;
+  label.textContent=`${t("iter")}: ${fr.iter} · ×${(3/fr.size).toFixed(fr.size<.03?0:1)}`;
+  const chunk=()=>{if(my!==run7)return;const stop=performance.now()+24;
+   for(;row<420&&performance.now()<stop;row++)for(let col=0;col<420;col++){
+    const px=fr.x+(col/420-.5)*fr.size,py=fr.y+(row/420-.5)*fr.size;
+    let a=fr.julia?px:0,b=fr.julia?py:0,i=0;const cr=fr.julia?fr.cr:px,ci=fr.julia?fr.ci:py;
+    for(;i<fr.iter&&a*a+b*b<=4;i++){const na=a*a-b*b+cr;b=2*a*b+ci;a=na}
+    const k=(row*420+col)*4,v=i/fr.iter,inside=i===fr.iter;
+    img.data[k]=inside?8:40+215*v;img.data[k+1]=inside?10:20+220*Math.sqrt(v)*(1-v*.3);img.data[k+2]=inside?24:80+175*Math.sin(v*3.14);img.data[k+3]=255}
+   g.putImageData(img,0,0);if(row<420)requestAnimationFrame(chunk)};chunk()};
+ c.onclick=e=>{if(fr.size<1e-11)return;const r=c.getBoundingClientRect();fr.x+=((e.clientX-r.left)/r.width-.5)*fr.size;fr.y+=((e.clientY-r.top)/r.height-.5)*fr.size;fr.size/=3;paint()};
+ const kind=(name,julia)=>el("button",{textContent:name,className:fr.julia===julia?"on":"",onclick:()=>{Object.assign(fr,{julia,x:julia?0:-.6,y:0,size:3});drawLab()}});
+ const extra=fr.julia?[el("small",{textContent:"c (Re, Im)"}),slider(-1.5,1,.005,fr.cr,e=>{fr.cr=+e.target.value;paint()}),slider(-1,1,.005,fr.ci,e=>{fr.ci=+e.target.value;paint()})]:[];
+ setTimeout(paint);
+ return[el("div",{className:"row"},kind("Mandelbrot",false),kind("Julia",true)),c,label,slider(40,600,20,fr.iter,e=>{fr.iter=+e.target.value;paint()}),...extra,
+  el("button",{textContent:t("reset"),onclick:()=>{Object.assign(fr,{x:fr.julia?0:-.6,y:0,size:3,iter:120});drawLab()}}),note("fInfo")]}
+
+function chaosLab(){
+ const c=stage(720,360),g=c.getContext("2d"),label=el("small",{});
+ const logistic=r=>{label.textContent=`r = ${r.toFixed(2)}`;g.clearRect(0,0,720,360);
+  [["#35d0ff",.2],["#f472b6",.200001]].forEach(([color,x])=>{g.strokeStyle=color;g.lineWidth=2;g.beginPath();for(let i=0;i<=80;i++){g[i?"lineTo":"moveTo"](i*9,350-x*340);x=r*x*(1-x)}g.stroke()})};
+ const l=stage(720,560),h=l.getContext("2d");
+ const lorenz=()=>{const pts=[[1,1,1],[1.001,1,1]],colors=["#35d0ff","#fbbf24"];
+  h.clearRect(0,0,720,560);h.lineWidth=1.2;const my=run7;let n=0;
+  const frame=()=>{if(my!==run7||!$("lab").classList.contains("show"))return;
+   for(let k=0;k<12;k++,n++)pts.forEach((p,i)=>{const[x,y,z]=p,dt=.005;h.strokeStyle=colors[i];h.beginPath();h.moveTo(360+x*16,545-z*10.5);
+    p[0]=x+10*(y-x)*dt;p[1]=y+(x*(28-z)-y)*dt;p[2]=z+(x*y-8/3*z)*dt;h.lineTo(360+p[0]*16,545-p[2]*10.5);h.stroke()});
+   if(n<6000)requestAnimationFrame(frame)};frame()};
+ setTimeout(()=>{run7++;logistic(3.9);lorenz()});
+ return[note("cInfo"),c,label,slider(2.5,4,.01,3.9,e=>logistic(+e.target.value)),note("lInfo"),l,el("button",{textContent:t("reset"),onclick:()=>{run7++;lorenz()}})]}
+
+let mat=[1,1,0,1];
+function matrixLab(){
+ const c=stage(),g=c.getContext("2d"),out=el("div",{});
+ const paint=()=>{const[a,b,d,e]=mat,U=72,map=(x,y)=>[360+(a*x+b*y)*U,360-(d*x+e*y)*U],line=(p,q,color,w=1)=>{g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.moveTo(...p);g.lineTo(...q);g.stroke()};
+  g.clearRect(0,0,720,720);for(let i=-10;i<=10;i++){line(map(i,-10),map(i,10),i?"rgba(124,92,255,.35)":"#7c5cff");line(map(-10,i),map(10,i),i?"rgba(124,92,255,.35)":"#7c5cff")}
+  g.fillStyle="rgba(53,208,255,.3)";g.beginPath();[[0,0],[1,0],[1,1],[0,1]].forEach((p,i)=>g[i?"lineTo":"moveTo"](...map(...p)));g.fill();
+  line(map(0,0),map(1,0),"#35d0ff",5);line(map(0,0),map(0,1),"#f472b6",5);
+  const tr=a+e,det=a*e-b*d,disc=tr*tr-4*det,num=v=>+v.toFixed(3);let text;
+  if(Math.abs(b)<1e-9&&Math.abs(d)<1e-9&&Math.abs(a-e)<1e-9)text=`λ = ${num(a)}. ${t("allEig")}`;
+  else if(disc<-1e-9)text=t("noEig");
+  else{const values=[...new Set([1,-1].map(s=>num((tr+s*Math.sqrt(Math.max(0,disc)))/2)))];
+   for(const s of[1,-1]){const k=(tr+s*Math.sqrt(Math.max(0,disc)))/2;let v=Math.abs(b)>1e-9?[b,k-a]:Math.abs(d)>1e-9?[k-e,d]:Math.abs(k-a)<1e-9?[1,0]:[0,1];
+    const len=Math.hypot(...v),x=v[0]/len*7,y=v[1]/len*7;line([360-x*U,360+y*U],[360+x*U,360-y*U],"#fbbf24",2)}
+   text="λ = "+values.join(", ")}
+  out.replaceChildren(el("b",{textContent:`det = ${num(det)}`}),el("p",{textContent:text}))};
+ const inputs=mat.map((v,i)=>el("input",{className:"field",type:"number",step:"0.5",value:+v.toFixed(3),oninput:e=>{const x=parseFloat(e.target.value);if(Number.isFinite(x)){mat[i]=x;paint()}}}));
+ const preset=(key,m)=>el("button",{textContent:t(key),onclick:()=>{mat=m;drawLab()}});
+ setTimeout(paint);
+ return[el("div",{className:"matrix"},...inputs),el("div",{className:"chips"},preset("rot",[Math.cos(Math.PI/6),-.5,.5,Math.cos(Math.PI/6)]),preset("scale",[2,0,0,1]),preset("flip",[1,0,0,-1]),preset("shear",[1,1,0,1]),preset("reset",[1,0,0,1])),c,out,note("mInfo")]}
+
+let dice=Array(11).fill(0);
+function probLab(){
+ const c=stage(720,400),g=c.getContext("2d"),label=el("small",{});
+ const paint=()=>{const n=dice.reduce((a,b)=>a+b,0),top=Math.max(.2,...dice.map(v=>n?v/n:0));g.clearRect(0,0,720,400);g.textAlign="center";g.font="22px system-ui";
+  dice.forEach((v,i)=>{const x=i*65+8,h=(n?v/n:0)/top*330,p=(6-Math.abs(i-5))/36/top*330;g.fillStyle="#7c5cff";g.fillRect(x,365-h,52,h);g.fillStyle="#fbbf24";g.fillRect(x-3,365-p,58,4);g.fillStyle="#9aa3c7";g.fillText(i+2,x+26,392)});
+  label.textContent=`${t("trials")}: ${n}`};
+ const roll=k=>el("button",{textContent:`${t("roll")} ${k}`,onclick:()=>{for(let i=0;i<k;i++)dice[Math.floor(Math.random()*6)+Math.floor(Math.random()*6)]++;buzz("tap");paint()}});
+ setTimeout(paint);
+ return[note("pInfo"),c,label,el("div",{className:"row"},roll(10),roll(100),roll(10000)),el("button",{textContent:t("reset"),onclick:()=>{dice=Array(11).fill(0);paint()}})]}
+
+function primeSieve(n){const is=new Uint8Array(n+1).fill(1);is[0]=is[1]=0;for(let i=2;i*i<=n;i++)if(is[i])for(let j=i*i;j<=n;j+=i)is[j]=0;return is}
+let side=101;
+function primeLab(){
+ const c=stage(),g=c.getContext("2d"),label=el("p",{});
+ const paint=()=>{const n=side*side,is=primeSieve(n),cell=720/side;g.clearRect(0,0,720,720);g.fillStyle="#35d0ff";
+  let x=(side-1)/2,y=x,dx=1,dy=0,leg=1,done=0,turns=0,count=0;
+  for(let k=1;k<=n;k++){if(is[k]){g.fillRect(x*cell,y*cell,Math.max(1,cell-1),Math.max(1,cell-1));count++}
+   x+=dx;y+=dy;if(++done===leg){done=0;[dx,dy]=[dy,-dx];if(++turns%2===0)leg++}}
+  label.textContent=t("count").replace("{n}",n).replace("{p}",count).replace("{a}",Math.round(n/Math.log(n)))};
+ setTimeout(paint);
+ return[note("uInfo"),c,label,slider(21,301,20,side,e=>{side=+e.target.value;paint()})]}
+
+const LABS={fractal:fractalLab,chaos:chaosLab,matrix:matrixLab,prob:probLab,primes:primeLab};
+function drawLab(){
+ run7++;
+ $("labTabs").replaceChildren(...Object.keys(LABS).map(k=>el("button",{textContent:t(k),className:k===lab?"on":"",onclick:()=>{lab=k;drawLab()}})));
+ $("labBox").replaceChildren(...LABS[lab]())}
+
 addEventListener("DOMContentLoaded",async()=>{
+ $("msearch").oninput=()=>drawMap();
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
  theme(store.theme||(inTg&&tg.colorScheme)||"dark");
  $("lang").value=lang;$("home").classList.add("show");
@@ -4771,7 +4962,7 @@ addEventListener("DOMContentLoaded",async()=>{
  await loadEditor();
  window.booted=true;setupExtra();
  draw();keyboard();newTask();
- $("lang").onchange=()=>{lang=store.lang=$("lang").value;save();draw();newTask();drawDuel();$("out").replaceChildren()};
+ $("lang").onchange=()=>{lang=store.lang=$("lang").value;save();draw();newTask();drawDuel();drawLab();drawMap();$("out").replaceChildren()};
  $("theme").onclick=()=>setTheme(isDark()?"light":"dark");
  $("start").onclick=()=>{go("solve");mf.focus()};
  $("photo").onclick=()=>{if(inTg)tg.showAlert(t("photoHint"),()=>tg.close());else alert(t("photoHint"))};
