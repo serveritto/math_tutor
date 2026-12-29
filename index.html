@@ -3407,6 +3407,7 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
  <textarea id="work" rows="6" autocapitalize="off" spellcheck="false" placeholder="2x+3=11&#10;2x=14&#10;x=7"></textarea>
  <button class="primary" id="checkWork" data-t="checkBtn" style="width:100%"></button><div id="wout" style="margin-top:12px"></div></section>
 <section id="exam"><h2 data-t="exam"></h2><div id="examBox"><div class="card"><p data-t="examInfo"></p><button class="primary" id="examStart" data-t="begin"></button></div></div></section>
+<section id="duel"><h2 data-t="duel"></h2><div id="duelBox"></div></section>
 <section id="formulas"><h2 data-t="formulas"></h2><input class="field" id="fsearch" autocomplete="off"><div id="flist"></div></section>
 <section id="notebook"><h2 data-t="notebook"></h2><div id="mlist"></div></section>
 
@@ -4236,6 +4237,7 @@ function go(id){
  try{id==="home"?tg.BackButton.hide():tg.BackButton.show()}catch(e){}
  if(id==="home"&&window.booted)drawPlus();
  if(id==="road"&&window.plusReady)drawRoad();
+ if(id==="duel"&&window.plusReady)drawDuel();
  if(id==="graph"&&window.booted)requestAnimationFrame(plot);
  if(id==="chat"&&window.plusReady)aiBar();
  scrollTo(0,0)}
@@ -4375,7 +4377,7 @@ async function hinted(){
  next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
 
 function drawExtra(){
- $("toolGrid").replaceChildren(...[["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
+ $("toolGrid").replaceChildren(...[["duel","⚔️"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
  $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady){drawPlus();drawGames()}}
 function setupExtra(){
  $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;
@@ -4657,6 +4659,8 @@ ru:{support:"Поддержка",about:"О приложении",aboutText:"Math
 en:{support:"Support",about:"About",aboutText:"Math Tutor AI: solving, practice and the Matik assistant. History and results stay on this phone.",language:"Language",dark:"Dark mode",student:"Student"}};
 for(const l in P5)Object.assign(T[l],P5[l]);
 const PATHS={
+duel:'<path d="M4 4l11 11M4 4v4l9 9M4 4h4l9 9M20 4L9 15M20 4v4l-9 9M20 4h-4l-9 9M5 19l3-3M19 19l-3-3"/>',
+bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4zM10 21h4"/>',
 home:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
 solve:'<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7.5h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',
 chat:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/><path d="M9 11h.01M13 11h.01M17 11h.01"/>',
@@ -4686,9 +4690,77 @@ function drawUI(){
  $("me").replaceChildren(el("div",{className:"avatar",textContent:name[0].toUpperCase()}),el("div",{},el("h1",{textContent:name}),...(user.username?[el("small",{textContent:"@"+user.username})]:[]),el("small",{textContent:`${t("level")} ${Math.floor(xp()/100)+1} · ${xp()} XP`,style:"display:block"})));
  $("menuA").replaceChildren(row("road",t("road"),()=>go("road")),row("formulas",t("formulas"),()=>go("formulas")),row("notebook",t("notebook"),()=>go("notebook")),
   row("about",t("about"),()=>{$("aboutText").hidden=!$("aboutText").hidden}));
- $("menuB").replaceChildren(row("language",t("language"),()=>{const all=["uz","ru","en"];$("lang").value=all[(all.indexOf(lang)+1)%3];$("lang").onchange()},el("em",{textContent:{uz:"O'zbekcha",ru:"Русский",en:"English"}[lang]})),
+ $("menuB").replaceChildren(row("bell",t("remind"),openReminder),row("language",t("language"),()=>{const all=["uz","ru","en"];$("lang").value=all[(all.indexOf(lang)+1)%3];$("lang").onchange()},el("em",{textContent:{uz:"O'zbekcha",ru:"Русский",en:"English"}[lang]})),
   row("moon",t("dark"),()=>setTheme(isDark()?"light":"dark"),el("i",{className:"switch"+(isDark()?" on":"")})));
  $("supportRow").replaceChildren(row("support",t("support"),openSupport,el("em",{className:"accent",textContent:"@"+SUPPORT})))}
+
+/* ---------- friend challenge: the same 10 questions from one seed ---------- */
+const P6={uz:{duel:"Bellashuv",remind:"Kunlik eslatma",dInfo:"10 ta savol yeching, keyin havolani do'stingizga yuboring. U aynan shu savollarni yechadi.",dStart:"Boshlash",dBeat:"{by}: {s}/10, {t}. O'zib keting!",dFriend:"Do'stingiz",dYou:"Siz",dWin:"🏆 Siz yutdingiz!",dLose:"Bu safar {by} yutdi.",dDraw:"🤝 Durang!",dSend:"📤 Do'stga yuborish",dSendBack:"📤 Javob chaqiruvi yuborish",dNew:"Yangi bellashuv",dSkip:"Bilmayman",dInvite:"⚔️ Men 10 savoldan {s} tasini {t} da yechdim. O'zib keta olasanmi?",dNoBot:"Havola yaratish uchun ilovani bot orqali oching: botga /duel yuboring.",dOwn:"Bu o'zingizning chaqiruvingiz. Havolani do'stingizga yuboring.",dSame:"Daraja",dNoRemind:"Botga /remind yuboring."},
+ru:{duel:"Дуэль",remind:"Напоминание",dInfo:"Решите 10 вопросов и отправьте ссылку другу. Он получит те же вопросы.",dStart:"Начать",dBeat:"{by}: {s}/10, {t}. Обгоните!",dFriend:"Ваш друг",dYou:"Вы",dWin:"🏆 Вы победили!",dLose:"В этот раз победил {by}.",dDraw:"🤝 Ничья!",dSend:"📤 Отправить другу",dSendBack:"📤 Бросить ответный вызов",dNew:"Новая дуэль",dSkip:"Не знаю",dInvite:"⚔️ Мой результат: {s}/10 за {t}. Сможешь лучше?",dNoBot:"Чтобы создать ссылку, откройте приложение через бота: отправьте /duel.",dOwn:"Это ваш вызов. Отправьте ссылку другу.",dSame:"Уровень",dNoRemind:"Отправьте боту /remind."},
+en:{duel:"Challenge",remind:"Daily reminder",dInfo:"Solve 10 questions, then send the link to a friend. They get exactly the same questions.",dStart:"Start",dBeat:"{by}: {s}/10, {t}. Beat it!",dFriend:"Your friend",dYou:"You",dWin:"🏆 You won!",dLose:"{by} won this time.",dDraw:"🤝 A draw!",dSend:"📤 Send to a friend",dSendBack:"📤 Challenge them back",dNew:"New challenge",dSkip:"I don't know",dInvite:"⚔️ I scored {s}/10 in {t}. Can you beat it?",dNoBot:"To create a link, open the app from the bot: send /duel.",dOwn:"This is your own challenge. Send the link to a friend.",dSame:"Level",dNoRemind:"Send /remind to the bot."}};
+for(const l in P6)Object.assign(T[l],P6[l]);
+const botName=(params.get("bot")||store.bot||"").replace(/\W/g,"");
+if(botName&&store.bot!==botName){store.bot=botName;save()}
+store.duels=store.duels||{};
+const myId=()=>String(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id||"");
+const dClock=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+const fill=(key,v)=>t(key).replace(/\{(\w+)\}/g,(_,k)=>v[k]);
+function readRival(){const m=/^(\d{1,7})_(10|\d)_(\d{1,4})_([123])_(\d{1,15})$/.exec(params.get("c")||"");
+ return m&&{seed:+m[1],score:+m[2],secs:+m[3],level:+m[4],creator:m[5],by:(params.get("by")||"").slice(0,30)}}
+let rival=readRival(),match=null,matchClock;
+
+function seeded(seed){return()=>{seed=seed+0x6D2B79F5|0;let x=Math.imul(seed^seed>>>15,1|seed);x^=x+Math.imul(x^x>>>7,61|x);return((x^x>>>14)>>>0)/4294967296}}
+function duelQuestions(seed,level){
+ const real=Math.random;Math.random=seeded(seed);
+ try{const keys=Object.keys(GEN);return Array.from({length:10},(_,n)=>{const topic=keys[n%keys.length],[tex,ans]=GEN[topic](level);return{topic,tex,ans}})}
+ finally{Math.random=real}}
+
+function tgLink(url){try{if(!inTg)throw 0;tg.openTelegramLink(url)}catch(e){open(url,"_blank")}}
+function openReminder(){if(botName)return tgLink(`https://t.me/${botName}?start=remind`);const msg=t("dNoRemind");inTg?tg.showAlert(msg):alert(msg)}
+function sendChallenge(seed,level,score,secs){
+ const link=`https://t.me/${botName}?start=c_${seed}_${score}_${secs}_${level}_${myId()||0}`;
+ tgLink("https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(fill("dInvite",{s:score,t:dClock(secs)})))}
+
+function startDuel(seed,level){
+ match={seed,level,i:0,start:Date.now(),q:duelQuestions(seed,level)};
+ clearInterval(matchClock);matchClock=setInterval(()=>{const n=$("dtime");if(n&&match)n.textContent="⏱ "+dClock(Math.floor((Date.now()-match.start)/1000))},500);drawDuel()}
+function answerDuel(given){
+ match.q[match.i].given=given;
+ if(++match.i<10)return drawDuel();
+ clearInterval(matchClock);
+ const good=q=>q.given!==null&&Math.abs(q.given-q.ans)<1e-9,done=match;match=null;
+ store.duels[done.seed]=[done.q.filter(good).length,Math.max(1,Math.min(9999,Math.round((Date.now()-done.start)/1000))),done.level];save();
+ done.q.forEach(q=>record(q.topic,q.tex,q.ans,good(q)));
+ drawDuel(done.seed);buzz("success");scrollTo(0,0)}
+
+let finished=0;
+function drawDuel(seed){
+ const box=$("duelBox");
+ if(seed)finished=seed;
+ if(match){
+  const q=match.q[match.i],input=el("input",{className:"field",autocomplete:"off",placeholder:t(q.topic==="quad"?"bigger":"num")});
+  const send=()=>{const v=parseAnswer(input.value);if(v===null){input.value="";input.placeholder=t("num");return}answerDuel(v)};
+  input.onkeydown=e=>{if(e.key==="Enter")send()};
+  box.replaceChildren(el("div",{className:"card"},el("b",{textContent:`${match.i+1}/10 `}),el("span",{id:"dtime",textContent:"⏱ "+dClock(Math.floor((Date.now()-match.start)/1000))}),el("progress",{max:10,value:match.i}),
+   el("div",{className:"scroll"},math(q.tex)),el("small",{textContent:t(q.topic==="quad"?"bigger":"num")}),input,
+   el("div",{className:"row"},el("button",{className:"primary",textContent:t("answerBtn"),onclick:send}),el("button",{textContent:t("dSkip"),onclick:()=>answerDuel(null)}))));
+  return}
+ const key=finished||rival&&rival.seed,mine=key&&store.duels[key];
+ if(mine){
+  const[score,secs,level]=mine,versus=rival&&rival.seed===key&&rival.creator!==myId(),card=el("div",{className:"card"});
+  card.append(el("h2",{textContent:`${t("dYou")}: ${score}/10 · ${dClock(secs)}`}));
+  if(versus){const by=rival.by||t("dFriend"),diff=score-rival.score||rival.secs-secs;
+   card.append(el("p",{textContent:`${by}: ${rival.score}/10 · ${dClock(rival.secs)}`}),el("h2",{textContent:diff>0?t("dWin"):diff<0?fill("dLose",{by}):t("dDraw")}))}
+  if(rival&&rival.seed===key&&rival.creator===myId())card.append(el("p",{textContent:t("dOwn")}));
+  if(botName)card.append(el("button",{className:"primary",textContent:t(versus?"dSendBack":"dSend"),onclick:()=>sendChallenge(key,level,score,secs)}));
+  else card.append(el("p",{className:"mute",textContent:t("dNoBot")}));
+  box.replaceChildren(card,el("button",{textContent:t("dNew"),style:"width:100%",onclick:()=>{finished=0;rival=null;drawDuel()}}));
+  return}
+ const level=el("select",{className:"field"},...["easy","medium","hard"].map((k,i)=>el("option",{value:i+1,textContent:`${t("dSame")}: ${t(k)}`})));
+ const intro=rival?fill("dBeat",{by:rival.by||t("dFriend"),s:rival.score,t:dClock(rival.secs)}):t("dInfo");
+ box.replaceChildren(el("div",{className:"card"},el("p",{textContent:intro}),...(rival?[]:[level]),
+  el("button",{className:"primary",textContent:t("dStart"),onclick:()=>rival?startDuel(rival.seed,rival.level):startDuel(1+Math.floor(Math.random()*9999999),+level.value)})));
+}
 
 addEventListener("DOMContentLoaded",async()=>{
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
@@ -4699,7 +4771,7 @@ addEventListener("DOMContentLoaded",async()=>{
  await loadEditor();
  window.booted=true;setupExtra();
  draw();keyboard();newTask();
- $("lang").onchange=()=>{lang=store.lang=$("lang").value;save();draw();newTask();$("out").replaceChildren()};
+ $("lang").onchange=()=>{lang=store.lang=$("lang").value;save();draw();newTask();drawDuel();$("out").replaceChildren()};
  $("theme").onclick=()=>setTheme(isDark()?"light":"dark");
  $("start").onclick=()=>{go("solve");mf.focus()};
  $("photo").onclick=()=>{if(inTg)tg.showAlert(t("photoHint"),()=>tg.close());else alert(t("photoHint"))};
@@ -4712,7 +4784,7 @@ addEventListener("DOMContentLoaded",async()=>{
  $("showSol").onclick=()=>{counted=true;load(current.tex);solve()};
  $("clear").onclick=()=>{store.history=[];save();draw()};
  const tabName=new URLSearchParams(location.search).get("tab");
- if(["solve","practice","profile"].includes(tabName))go(tabName);
+ if(["solve","practice","profile","duel"].includes(tabName))go(tabName);
 });
 </script>
 </body>
