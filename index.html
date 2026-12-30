@@ -3250,9 +3250,11 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 .logo{display:flex;gap:10px;align-items:center}
 .logo i{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--violet),var(--cyan));display:grid;place-items:center;font-style:normal;color:#fff;font-weight:700}
 small,.mute{color:var(--mute)}
-button,select{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
-button:active{transform:scale(.97)}
-.primary{background:linear-gradient(135deg,var(--violet),#4f7dff);border:0;color:#fff;font-weight:600}
+button,select{font:inherit;color:var(--text);background:linear-gradient(180deg,color-mix(in srgb,var(--card) 100%,#fff 4%),var(--card));border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:0 3px 10px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.04);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease,border-color .12s ease}
+button:active{transform:scale(.96);filter:brightness(.93);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+button:disabled{box-shadow:none;transform:none!important;filter:none!important}
+.primary{background:linear-gradient(135deg,var(--violet),#4f7dff);border:0;color:#fff;font-weight:600;box-shadow:0 6px 20px -4px color-mix(in srgb,var(--violet) 65%,transparent),inset 0 1px 0 rgba(255,255,255,.22)}
+.primary:active{filter:brightness(1.1)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
 .hero{background:linear-gradient(135deg,#3a2a9c,#14507a);border:0;color:#fff}.hero p{margin:4px 0 12px;opacity:.85}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -3283,6 +3285,7 @@ nav button{flex:1;border:0;background:none;font-size:12px;color:var(--mute);padd
 nav .on{color:var(--cyan)}
 section{display:none}section.show{display:block}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
+.tabs button{box-shadow:0 2px 6px rgba(0,0,0,.12)}.tabs button.on{background:color-mix(in srgb,var(--cyan) 14%,var(--card))}
 .was{opacity:.45}.morph{animation:in .35s ease;font-size:19px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chips button{font-size:13px;padding:6px 10px}
 .matrix{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.matrix .field{text-align:center}
@@ -3417,6 +3420,7 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
 <section id="map"><h2 data-t="kmap"></h2><input class="field" id="msearch" autocomplete="off"><div id="mapBox"></div><div id="minfo"></div></section>
 <section id="shop"><h2 data-t="shop"></h2><p id="coinBal" style="font-size:22px;font-weight:700"></p><div id="shopGrid"></div></section>
 <section id="detective"><h2 data-t="detective"></h2><div id="detBox"></div></section>
+<section id="theorems"><h2 data-t="theorems"></h2><p class="mute" data-t="thInfo"></p><input class="field" id="thsearch" autocomplete="off"><div id="thlist"></div></section>
 <section id="formulas"><h2 data-t="formulas"></h2><input class="field" id="fsearch" autocomplete="off"><div id="flist"></div></section>
 <section id="notebook"><h2 data-t="notebook"></h2><div id="mlist"></div></section>
 
@@ -4271,6 +4275,7 @@ function draw(){
  const chosen=$("topic").value||"linear";
  $("topic").replaceChildren(...Object.keys(GEN).map((k,i)=>el("option",{value:k,textContent:TN[lang][i]})));$("topic").value=chosen;
  if($("toolGrid").childElementCount||window.booted)drawExtra();
+ if($("thlist")&&(window.booted))theorems();
  goState()}
 
 let mf=$("mf");
@@ -4394,7 +4399,7 @@ async function hinted(){
  next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
 
 function drawExtra(){
- $("toolGrid").replaceChildren(...[["duel","⚔️"],["detective","🕵️"],["shop","🪙"],["lab","🧪"],["map","🧠"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
+ $("toolGrid").replaceChildren(...[["duel","⚔️"],["detective","🕵️"],["shop","🪙"],["theorems","📜"],["lab","🧪"],["map","🧠"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
  $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady){drawPlus();drawGames()}}
 function setupExtra(){
  $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;
@@ -5020,8 +5025,65 @@ function drawDetective(){
   ...(det.picked!=null?[el("button",{className:"primary",textContent:t("next"),style:"width:100%;margin-top:8px",onclick:newDetective})]:[]),
   el("small",{textContent:`${t("detStreak")}: ${detScore} · ${t("detBest")}: ${store.detectiveBest||0}`}))}
 
+/* ---------- theorem explorer: statement, intuition, step-by-step proof sketch ---------- */
+const P9={uz:{theorems:"Teoremalar",thInfo:"Teoremani bosing — bayoni, tushuntirish va isbot qadamlari ochiladi.",intuition:"Tushuntirish",proof:"Isbot",proofStep:"qadam",node:"Mavzu"},
+ru:{theorems:"Теоремы",thInfo:"Нажмите на теорему — откроются формулировка, объяснение и шаги доказательства.",intuition:"Объяснение",proof:"Доказательство",proofStep:"шаг",node:"Тема"},
+en:{theorems:"Theorems",thInfo:"Tap a theorem to see its statement, an intuitive explanation and the proof steps.",intuition:"Intuition",proof:"Proof",proofStep:"step",node:"Topic"}};
+for(const l in P9)Object.assign(T[l],P9[l]);
+
+/* [id, name[uz,ru,en], statement tex, intuition[uz,ru,en], proof: [tex, text[uz,ru,en]][], linked knowledge-map node] */
+const THEOREMS=[
+["pyth",["Pifagor teoremasi","Теорема Пифагора","Pythagorean theorem"],"a^2+b^2=c^2",
+ ["To'g'ri burchakli uchburchakda gipotenuza kvadrati katetlar kvadratlari yig'indisiga teng.","В прямоугольном треугольнике квадрат гипотенузы равен сумме квадратов катетов.","In a right triangle, the square of the hypotenuse equals the sum of the squares of the legs."],
+ [["(a+b)^2","Katetlari a+b bo'lgan katta kvadrat yasaymiz, ichiga 4 ta teng uchburchak va kichik kvadrat joylashtiramiz.|Строим большой квадрат со стороной a+b, внутри — 4 равных треугольника и маленький квадрат.|Build a big square of side a+b, containing 4 equal triangles and a small square."],
+  ["(a+b)^2=4\\cdot\\frac12 ab+c^2","Katta kvadrat yuzi = 4 uchburchak yuzi + kichik kvadrat (tomoni c) yuzi.|Площадь большого квадрата = площадь 4 треугольников + площадь маленького (сторона c).|Big square's area = area of 4 triangles + the small square (side c)."],
+  ["a^2+2ab+b^2=2ab+c^2","Chap tomonni ochamiz: (a+b)^2=a^2+2ab+b^2.|Раскрываем левую часть: (a+b)^2=a^2+2ab+b^2.|Expand the left side: (a+b)^2=a^2+2ab+b^2."],
+  ["a^2+b^2=c^2","2ab ni ikkala tomondan ayiramiz.|Вычитаем 2ab из обеих частей.|Subtract 2ab from both sides."]],"geo"],
+["quadf",["Kvadrat tenglama ildizlari","Корни квадратного уравнения","Quadratic formula"],"x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}",
+ ["Kvadrat tenglamaning istalgan ildizini to'g'ridan-to'g'ri hisoblash formulasi.","Формула для прямого вычисления любого корня квадратного уравнения.","A direct formula for either root of a quadratic equation."],
+ [["ax^2+bx+c=0","Ikkala tomonni 4a ga ko'paytiramiz.|Умножаем обе части на 4a.|Multiply both sides by 4a."],
+  ["4a^2x^2+4abx+4ac=0","Ko'paytirish natijasi.|Результат умножения.|The result of multiplying."],
+  ["(2ax+b)^2=b^2-4ac","4ac ni ikkala tomonga qo'shib, chap tomonni to'liq kvadratga keltiramiz: (2ax+b)^2=4a^2x^2+4abx+b^2.|Прибавляем 4ac к обеим частям и сворачиваем левую часть в полный квадрат.|Add 4ac to both sides and complete the square on the left."],
+  ["2ax+b=\\pm\\sqrt{b^2-4ac}","Ikkala tomondan kvadrat ildiz olamiz.|Извлекаем квадратный корень из обеих частей.|Take the square root of both sides."],
+  ["x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}","b ni o'tkazib, 2a ga bo'lamiz.|Переносим b и делим на 2a.|Move b across and divide by 2a."]],"quad"],
+["ftc",["Nyuton–Leybnits formulasi","Формула Ньютона–Лейбница","Fundamental theorem of calculus"],"\\int_a^b f(x)\\,dx=F(b)-F(a)",
+ ["Aniq integralni F ning chetki qiymatlari ayirmasi orqali hisoblash mumkin, bu yerda F — f ning boshlang'ich funksiyasi.","Определённый интеграл равен разности значений первообразной на концах отрезка.","A definite integral equals the difference of an antiderivative's values at the endpoints."],
+ [["G(x)=\\int_a^x f(t)\\,dt","G(x) — a dan x gacha bo'lgan yuzani beruvchi funksiya.|G(x) — функция площади от a до x.|G(x) gives the area from a to x."],
+  ["G'(x)=f(x)","G ning hosilasi f ga teng (yuza o'zgarish tezligi).|Производная G равна f (скорость изменения площади).|G's derivative equals f (the rate the area grows)."],
+  ["G(x)=F(x)+C","G va F bir xil hosilaga ega bo'lgani uchun ular doimiy songa farq qiladi.|G и F имеют одну производную, значит отличаются на константу.|G and F share a derivative, so they differ by a constant."],
+  ["G(b)-G(a)=F(b)-F(a)","C lar qisqaradi; G(a)=0 ekanini bilib, G(b)=\\int_a^b f=F(b)-F(a) chiqadi.|Константы сокращаются; зная G(a)=0, получаем нужную формулу.|The constants cancel; since G(a)=0, this gives the formula."]],"ftc"],
+["amgm",["O'rta arifmetik–geometrik tengsizlik","Неравенство о средних","AM–GM inequality"],"\\frac{a+b}{2}\\ge\\sqrt{ab}",
+ ["Ikki manfiy bo'lmagan son uchun arifmetik o'rtacha geometrik o'rtachadan kichik emas.","Для двух неотрицательных чисел среднее арифметическое не меньше среднего геометрического.","For two non-negative numbers, the arithmetic mean is never less than the geometric mean."],
+ [["(\\sqrt a-\\sqrt b)^2\\ge0","Istalgan haqiqiy sonning kvadrati manfiy emas.|Квадрат любого действительного числа неотрицателен.|Any real number's square is non-negative."],
+  ["a-2\\sqrt{ab}+b\\ge0","Qavsni ochamiz.|Раскрываем скобки.|Expand the square."],
+  ["a+b\\ge2\\sqrt{ab}","2\\sqrt{ab} ni o'ng tomonga o'tkazamiz.|Переносим 2\\sqrt{ab} в правую часть.|Move 2\\sqrt{ab} to the right."],
+  ["\\frac{a+b}{2}\\ge\\sqrt{ab}","Ikkala tomonni 2 ga bo'lamiz.|Делим обе части на 2.|Divide both sides by 2."]],""],
+["binom",["Nyuton binomi","Бином Ньютона","Binomial theorem"],"(a+b)^n=\\sum_{k=0}^n\\binom nk a^{n-k}b^k",
+ ["(a+b) ning n-darajasini har bir hadning koeffitsiyenti binomial koeffitsiyent bo'lgan yig'indiga yoyadi.","Раскрывает (a+b)^n в сумму, где коэффициенты — биномиальные коэффициенты.","Expands (a+b)^n as a sum whose coefficients are the binomial coefficients."],
+ [["(a+b)^n=(a+b)(a+b)\\cdots(a+b)","n ta (a+b) ko'paytmasini ochsak, har hadda ba'zi qavslardan a, qolganlaridan b olinadi.|При раскрытии n скобок (a+b) из каждой берём либо a, либо b.|Expanding n copies of (a+b), each term picks a or b from each factor."],
+  ["a^{n-k}b^k\\text{ necha marta chiqadi?}","k ta qavsdan b tanlash usullari soni — bu \\binom nk.|Число способов выбрать b из k скобок — это \\binom nk.|The ways to choose b from k factors is \\binom nk."],
+  ["(a+b)^n=\\sum_{k=0}^n\\binom nk a^{n-k}b^k","Shu koeffitsiyentlar bilan barcha hadlarni qo'shamiz.|Складываем все члены с этими коэффициентами.|Sum all terms with these coefficients."]],""],
+["remainder",["Bezu teoremasi","Теорема Безу","Remainder (Bezout) theorem"],"P(x)=(x-a)Q(x)+P(a)",
+ ["Ko'phadni (x-a) ga bo'lganda qoldiq P(a) ga teng bo'ladi.","При делении многочлена на (x-a) остаток равен P(a).","Dividing a polynomial by (x-a) leaves remainder P(a)."],
+ [["P(x)=(x-a)Q(x)+R","Bo'lish teoremasiga ko'ra qoldiq R daraja (x-a) dan kichik, ya'ni o'zgarmas son.|По теореме о делении остаток R имеет степень меньше (x-a), то есть это число.|By polynomial division the remainder R has degree less than (x-a), so it is a constant."],
+  ["P(a)=(a-a)Q(a)+R","Ikkala tomonga x=a qo'yamiz.|Подставляем x=a в обе части.|Substitute x=a into both sides."],
+  ["P(a)=R","(a-a)=0 bo'lgani uchun birinchi had yo'qoladi.|Первое слагаемое исчезает, так как (a-a)=0.|The first term vanishes since (a-a)=0."]],""]];
+
+function theorems(){
+ const q=$("thsearch").value.toLowerCase(),li=["uz","ru","en"].indexOf(lang);
+ $("thlist").replaceChildren(...THEOREMS.filter(th=>th[1].join(" ").toLowerCase().includes(q)).map(([id,name,stmt,intu,proof,node])=>{
+  const body=el("div",{hidden:true});
+  const open=el("button",{className:"card",style:"width:100%;text-align:left",onclick:()=>{body.hidden=!body.hidden;if(!body.hidden)buzz("tap")}},
+   el("b",{textContent:name[li]}),math(stmt));
+  body.append(el("p",{textContent:intu[li]}),el("h2",{textContent:t("proof")}),
+   ...proof.map(([tex,why],i)=>{const[u,r,e]=why.split("|");
+    return el("details",{open:true},el("summary",{textContent:`${i+1}-${t("proofStep")}`}),math(tex),el("p",{className:"mute",textContent:[u,r,e][li]}))}));
+  if(node&&typeof byId!=="undefined"&&byId[node])body.append(el("button",{textContent:`${t("node")}: ${byId[node][1][li]}`,onclick:()=>{go("map");picked=node;drawMap()}}));
+  return el("div",{},open,body)}))}
+
 addEventListener("DOMContentLoaded",async()=>{
  $("msearch").oninput=()=>drawMap();
+ $("thsearch").oninput=()=>theorems();
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
  theme(store.theme||(inTg&&tg.colorScheme)||"dark");applyAccent();
  $("lang").value=lang;$("home").classList.add("show");
