@@ -3287,6 +3287,7 @@ section{display:none}section.show{display:block}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chips button{font-size:13px;padding:6px 10px}
 .matrix{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.matrix .field{text-align:center}
 .node{cursor:pointer}button:disabled{opacity:.4}
+.detRow{text-align:left;width:100%;margin-bottom:8px}.detRow.bad{border-color:var(--bad)!important}.detRow.good{border-color:var(--ok)!important}
 /* design */
 body{background:radial-gradient(600px 320px at 100% -5%,rgba(124,92,255,.28),transparent),radial-gradient(500px 300px at -10% 35%,rgba(53,208,255,.14),transparent),var(--bg);background-attachment:fixed}
 .card,.grid button{background:color-mix(in srgb,var(--card) 82%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.16)}
@@ -3372,7 +3373,7 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
  <div class="card goal"><div id="ring"></div><div><small data-t="goal"></small><b id="goalText" style="display:block"></b></div></div>
  <h2 data-t="tools"></h2><div id="toolGrid"></div>
  <h2 data-t="daily"></h2>
- <div class="card"><div class="scroll" id="dailyMath"></div><button class="primary" id="dailySolve" data-t="try"></button></div>
+ <div class="card"><div class="scroll" id="dailyMath"></div><button class="primary" id="dailySolve" data-t="try"></button><small id="dailyBonus" class="mute" style="display:block;margin-top:6px"></small></div>
  <h2 data-t="progress"></h2>
  <div class="card stats" id="stats"></div>
  <h2 data-t="moti"></h2><div class="card moti"><p id="quote"></p><button id="moreQuote" data-t="another"></button></div>
@@ -3414,6 +3415,8 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
 <section id="duel"><h2 data-t="duel"></h2><div id="duelBox"></div></section>
 <section id="lab"><h2 data-t="lab"></h2><div class="tabs" id="labTabs"></div><div id="labBox"></div></section>
 <section id="map"><h2 data-t="kmap"></h2><input class="field" id="msearch" autocomplete="off"><div id="mapBox"></div><div id="minfo"></div></section>
+<section id="shop"><h2 data-t="shop"></h2><p id="coinBal" style="font-size:22px;font-weight:700"></p><div id="shopGrid"></div></section>
+<section id="detective"><h2 data-t="detective"></h2><div id="detBox"></div></section>
 <section id="formulas"><h2 data-t="formulas"></h2><input class="field" id="fsearch" autocomplete="off"><div id="flist"></div></section>
 <section id="notebook"><h2 data-t="notebook"></h2><div id="mlist"></div></section>
 
@@ -4193,7 +4196,9 @@ async function solve(){
  const r=await ask(tex);
  if(r.ok&&r.steps[0].key==="given")r.steps[0].tex=tex;
  $("out").replaceChildren(card(r));
- if(r.ok){store.solved++;store.history=[{q:tex,a:r.answer},...store.history.filter(h=>h.q!==tex)].slice(0,30);activity();buzz("success");draw()}else buzz("error");
+ if(r.ok){store.solved++;store.history=[{q:tex,a:r.answer},...store.history.filter(h=>h.q!==tex)].slice(0,30);
+  if(tex===daily()&&store.dailyDate!==day()){store.dailyDate=day();store.coins=(store.coins||0)+3;confetti()}
+  activity();buzz("success");draw()}else buzz("error");
  $("out").scrollIntoView({behavior:"smooth",block:"nearest"})}
 
 /* editor keyboard: [label(latex), inserted latex] */
@@ -4246,6 +4251,8 @@ function go(id){
  if(id==="road"&&window.plusReady)drawRoad();
  if(id==="duel"&&window.plusReady)drawDuel();
  if(id==="lab"&&window.plusReady)drawLab();else if(window.plusReady)run7++;
+ if(id==="shop"&&window.plusReady)drawShop();
+ if(id==="detective"&&window.plusReady&&!det)newDetective();
  if(id==="map"&&window.plusReady)drawMap();
  if(id==="graph"&&window.booted)requestAnimationFrame(plot);
  if(id==="chat"&&window.plusReady)aiBar();
@@ -4256,6 +4263,7 @@ function draw(){
  const user=tg&&tg.initDataUnsafe.user;$("hello").textContent=user?`👋 ${user.first_name}`:"";
  $("quick").replaceChildren(...QUICK.map(([icon,tex],i)=>el("button",{onclick:()=>load(tex)},el("b",{textContent:icon}),QN[lang][i])));
  $("dailyMath").replaceChildren(math(daily()));
+ $("dailyBonus").textContent=store.dailyDate===day()?t("dailyBonusGot"):t("dailyBonusGet");
  for(const id of["stats","stats2"])$(id).replaceChildren(...[["solved",store.solved],["accuracy",store.tried?Math.round(100*store.right/store.tried)+"%":"—"],["streak",streak()]].map(([k,v])=>el("div",{},el("b",{textContent:v}),el("small",{textContent:t(k)}))));
  $("history").replaceChildren(...(store.history.length?store.history.map(h=>el("div",{className:"card",onclick:()=>load(h.q)},math(h.q),el("small",{textContent:t("answer")}),math(h.a))):[el("p",{className:"mute",textContent:t("empty")})]));
  $("nav").replaceChildren(...["home","solve","chat","practice","profile"].map(id=>{const b=el("button",{onclick:()=>go(id),className:$(id).classList.contains("show")?"on":""},el("b",{textContent:{home:"🏠",solve:"🧮",chat:"🦉",practice:"🎯",profile:"👤"}[id]}),id==="chat"?"Matik":t(id));b.dataset.id=id;return b}));
@@ -4339,14 +4347,14 @@ async function checkWork(){
 /* answers, XP and the mistake notebook */
 function parseAnswer(s){const m=s.replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-").match(/^(?:x=)?(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);return m?m[1]/(m[2]||1):null}
 function record(topic,tex,ans,ok){
- store.tried++;if(ok)store.right++;
+ store.tried++;if(ok){store.right++;store.coins=(store.coins||0)+1}
  const s=store.topics[topic]=store.topics[topic]||[0,0];s[0]+=ok?1:0;s[1]++;
  store.mistakes=store.mistakes.filter(m=>m.tex!==tex);if(!ok)store.mistakes=[{topic,tex,ans},...store.mistakes].slice(0,30);
  activity();draw()}
 const xp=()=>store.solved*5+store.right*10;
 function profileExtra(){
  const level=Math.floor(xp()/100)+1;
- $("xp").replaceChildren(el("b",{textContent:`${t("level")} ${level} · ${xp()} XP`}),el("progress",{max:100,value:xp()%100}));
+ $("xp").replaceChildren(el("b",{textContent:`${t("level")} ${level} · ${xp()} XP · 🪙 ${store.coins||0}`}),el("progress",{max:100,value:xp()%100}));
  $("badges").replaceChildren(...[["b1",store.solved>=1],["b2",store.solved>=25],["b3",store.right>=10],["b4",streak()>=3],["b5",store.bestExam>=8]].map(([k,got])=>el("span",{className:"badge "+(got?"v1":"v0"),textContent:(got?"🏅 ":"🔒 ")+t(k)})));
  $("topics").replaceChildren(...Object.keys(GEN).map((k,i)=>{const s=store.topics[k]||[0,0];return el("div",{},el("small",{textContent:`${TN[lang][i]}: ${s[1]?Math.round(100*s[0]/s[1])+"% ("+s[0]+"/"+s[1]+")":"—"}`}),el("progress",{max:s[1]||1,value:s[0]}))}))}
 function notebook(){
@@ -4386,7 +4394,7 @@ async function hinted(){
  next.textContent=t(details.length>1?"more":"showAns");full.append(next);$("out").replaceChildren(full)}
 
 function drawExtra(){
- $("toolGrid").replaceChildren(...[["duel","⚔️"],["lab","🧪"],["map","🧠"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
+ $("toolGrid").replaceChildren(...[["duel","⚔️"],["detective","🕵️"],["shop","🪙"],["lab","🧪"],["map","🧠"],["road","🗺"],["graph","📈"],["speed","⚡"],["geo","📐"],["checker","🔍"],["exam","⏱"],["formulas","📚"],["notebook","📓"]].map(([id,i])=>el("button",{onclick:()=>go(id)},el("b",{textContent:i}),t(id))));
  $("fsearch").placeholder=t("search");$("hintBtn").textContent=t("hint");formulas();profileExtra();notebook();if(window.plusReady){drawPlus();drawGames()}}
 function setupExtra(){
  $("fsearch").oninput=formulas;$("hintBtn").onclick=hinted;
@@ -4952,10 +4960,70 @@ function drawLab(){
  $("labTabs").replaceChildren(...Object.keys(LABS).map(k=>el("button",{textContent:t(k),className:k===lab?"on":"",onclick:()=>{lab=k;drawLab()}})));
  $("labBox").replaceChildren(...LABS[lab]())}
 
+/* ---------- coins, shop (cosmetic themes), detective game ---------- */
+const P8={uz:{shop:"Do'kon",detective:"Detektiv",coins:"Tangalar",buy:"Sotib olish",owned:"Olingan",active:"✓ Faol",activate:"Faollashtirish",notEnough:"Tangalar yetmadi",
+ themeDefault:"Binafsha",themeFire:"Olov",themeForest:"O'rmon",themeOcean:"Okean",themeSunset:"Shafaq",themeGold:"Oltin",
+ detInfo:"Yechimda bitta qator xato. Xato qatorni toping.",detStreak:"Ketma-ket",detBest:"Rekord",
+ dailyBonusGot:"✅ Bugungi bonus olindi",dailyBonusGet:"🪙 Birinchi yechim uchun +3"},
+ru:{shop:"Магазин",detective:"Детектив",coins:"Монеты",buy:"Купить",owned:"Куплено",active:"✓ Активна",activate:"Включить",notEnough:"Не хватает монет",
+ themeDefault:"Фиолетовая",themeFire:"Огонь",themeForest:"Лес",themeOcean:"Океан",themeSunset:"Закат",themeGold:"Золото",
+ detInfo:"В решении одна строка с ошибкой. Найдите её.",detStreak:"Подряд",detBest:"Рекорд",
+ dailyBonusGot:"✅ Бонус за сегодня получен",dailyBonusGet:"🪙 +3 за первое решение"},
+en:{shop:"Shop",detective:"Detective",coins:"Coins",buy:"Buy",owned:"Owned",active:"✓ Active",activate:"Activate",notEnough:"Not enough coins",
+ themeDefault:"Violet",themeFire:"Fire",themeForest:"Forest",themeOcean:"Ocean",themeSunset:"Sunset",themeGold:"Gold",
+ detInfo:"One line in the solution is wrong. Find it.",detStreak:"Streak",detBest:"Best",
+ dailyBonusGot:"✅ Today's bonus claimed",dailyBonusGet:"🪙 +3 for the first solve today"}};
+for(const l in P8)Object.assign(T[l],P8[l]);
+
+const THEMES=[["default",0,"#7c5cff","#35d0ff"],["fire",20,"#ff7849","#ffb020"],["forest",30,"#22c55e","#84cc16"],
+["ocean",30,"#0ea5e9","#22d3ee"],["sunset",40,"#ec4899","#a855f7"],["gold",50,"#f59e0b","#eab308"]];
+store.owned=store.owned||["default"];
+function applyAccent(){
+ const[,,violet,cyan]=THEMES.find(x=>x[0]===(store.accent||"default"))||THEMES[0];
+ document.documentElement.style.setProperty("--violet",violet);document.documentElement.style.setProperty("--cyan",cyan)}
+function drawShop(){
+ $("coinBal").textContent=`🪙 ${store.coins||0}`;
+ $("shopGrid").replaceChildren(...THEMES.map(([key,price,violet,cyan])=>{
+  const has=store.owned.includes(key),on=store.accent===key||(!store.accent&&key==="default");
+  const label=on?t("active"):has?t("activate"):`${t("buy")} (${price} 🪙)`;
+  const btn=el("button",{className:on?"":"primary",disabled:on,textContent:label,onclick:()=>{
+   if(!has){if((store.coins||0)<price)return buzz("error");store.coins-=price;store.owned.push(key)}
+   store.accent=key;save();applyAccent();drawShop();if(window.booted)draw();buzz("success")}});
+  return el("div",{className:"card"},el("div",{className:"row"},
+   el("i",{style:`width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,${violet},${cyan});flex:none`}),
+   el("b",{textContent:t("theme"+key[0].toUpperCase()+key.slice(1)),style:"flex:1"})),btn)}))}
+
+function detTask(){
+ const delta=[1,2,3,-1,-2,-3][rnd(0,5)];
+ if(Math.random()<.5){
+  const x=rnd(-6,8),a=rnd(2,6),b=rnd(-9,9),c=a*x+b,rhs=c-b;
+  const steps=[`${a}x${b<0?"-":"+"}${Math.abs(b)}=${c}`,`${a}x=${rhs}`,`x=${x}`];
+  const wrong=1+rnd(0,1),bad=steps.slice();
+  bad[wrong]=wrong===1?`${a}x=${rhs+delta}`:`x=${x+delta}`;
+  return{steps:bad,wrong}}
+ const p=rnd(1,5),q=rnd(-4,5),s=p+q,m=p*q,D=s*s-4*m,big=Math.max(p,q),small=Math.min(p,q);
+ const steps=[`x^2${s?(s>0?"-":"+")+(Math.abs(s)===1?"":Math.abs(s))+"x":""}${m?(m>0?"+":"")+m:""}=0`,`D=${D}`,`x_1=${big},\\;x_2=${small}`];
+ const wrong=1+rnd(0,1),bad=steps.slice();
+ bad[wrong]=wrong===1?`D=${D+delta}`:`x_1=${big+delta},\\;x_2=${small}`;
+ return{steps:bad,wrong}}
+let det=null,detScore=0;
+function newDetective(){det={...detTask(),picked:null};drawDetective()}
+function drawDetective(){
+ if(!det)return newDetective();
+ const rows=det.steps.map((s,i)=>{
+  const shown=det.picked!=null,cls="card detRow"+(shown&&i===det.wrong?" bad":shown&&i===det.picked?" good":"");
+  return el("button",{className:cls,disabled:shown,onclick:()=>{
+   det.picked=i;const ok=i===det.wrong;
+   if(ok){store.coins=(store.coins||0)+2;detScore++;buzz("success");confetti()}else{detScore=0;buzz("error")}
+   store.detectiveBest=Math.max(store.detectiveBest||0,detScore);save();drawDetective();if(window.booted)draw();}},math(s,false))});
+ $("detBox").replaceChildren(el("p",{className:"mute",textContent:t("detInfo")}),el("div",{},...rows),
+  ...(det.picked!=null?[el("button",{className:"primary",textContent:t("next"),style:"width:100%;margin-top:8px",onclick:newDetective})]:[]),
+  el("small",{textContent:`${t("detStreak")}: ${detScore} · ${t("detBest")}: ${store.detectiveBest||0}`}))}
+
 addEventListener("DOMContentLoaded",async()=>{
  $("msearch").oninput=()=>drawMap();
  if(tg){tg.ready();tg.expand();tg.BackButton.onClick(()=>go("home"))}
- theme(store.theme||(inTg&&tg.colorScheme)||"dark");
+ theme(store.theme||(inTg&&tg.colorScheme)||"dark");applyAccent();
  $("lang").value=lang;$("home").classList.add("show");
  startWorker();
  draw();
