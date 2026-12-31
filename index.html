@@ -4158,7 +4158,11 @@ const buzz=k=>{try{tg.HapticFeedback[k==="tap"?"impactOccurred":"notificationOcc
 const el=(tag,props,...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 const math=(tex,display=true)=>{const n=el("div",{className:"scroll"});if(window.katex)katex.render(tex,n,{displayMode:display,throwOnError:false});else n.textContent=tex;return n};
 const day=(d=new Date())=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
-function activity(){const d=day();if(!store.days.includes(d))store.days=[...store.days,d].slice(-400);const n=store.today&&store.today.d===d?store.today.n+1:1;store.today={d,n};save();if(n===5&&window.booted)confetti()}
+function activity(){const d=day();if(!store.days.includes(d))store.days=[...store.days,d].slice(-400);const n=store.today&&store.today.d===d?store.today.n+1:1;store.today={d,n};
+ const s=streak();if(s===1)store.streakBonus=0;
+ const hit=[[3,5],[7,10],[14,20],[30,40],[60,80],[100,150]].find(([m])=>m===s);
+ if(hit&&(store.streakBonus||0)<hit[0]){store.streakBonus=hit[0];store.coins=(store.coins||0)+hit[1];if(window.booted)confetti()}
+ save();if(n===5&&window.booted)confetti()}
 function streak(){let n=0,d=new Date();if(!store.days.includes(day(d)))d.setDate(d.getDate()-1);while(store.days.includes(day(d))){n++;d.setDate(d.getDate()-1)}return n}
 
 /* solver: SymPy in a worker, so a slow problem can be stopped */
